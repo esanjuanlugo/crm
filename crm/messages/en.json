@@ -634,12 +634,12 @@
       "totalDealsTooltip": "Number of deals in the ordinary stages of this pipeline (every stage except Won and Lost).",
       "pipelineValue": "Pipeline value",
       "pipelineValueTooltip": "Sum of the values of the open deals (ordinary stages only). Won and Lost deals are not included.",
-      "avgDealSize": "Avg ticket",
-      "avgDealSizeTooltip": "Average value of the won deals: sum of the Won stage values divided by the number of won deals, over the whole history of this pipeline.",
       "weightedValue": "Weighted",
       "weightedValueTooltip": "Expected revenue: each open deal's value × its stage probability. Ordinary stages go from 10% (first) to 90% (last). Won and Lost deals are not included.",
       "wonThisMonth": "Won (month)",
       "wonThisMonthTooltip": "Deals moved to the Won stage since the first day of the current month (by their close date).",
+      "wonTotal": "Won (total)",
+      "wonTotalTooltip": "Every deal in the Won stage of this pipeline, regardless of date. Below: the sum of their values.",
       "howCalculated": "How {label} is calculated"
     }
   },
