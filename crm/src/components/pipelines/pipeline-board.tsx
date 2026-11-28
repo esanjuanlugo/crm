@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -23,7 +24,11 @@ import { formatCurrency } from "@/lib/currency";
 import { useLocale, useTranslations } from "next-intl";
 import { computeStageProbability } from "@/lib/pipeline-probability";
 import { isSystemStage, sortStages } from "@/lib/pipelines/stage-status";
-import { useDragMode, type DragMode } from "@/hooks/use-media-query";
+import {
+  useDragMode,
+  useMediaQuery,
+  type DragMode,
+} from "@/hooks/use-media-query";
 
 interface PipelineBoardProps {
   stages: PipelineStage[];
@@ -88,6 +93,95 @@ export function PipelineBoard({
     ? deals.find((d) => d.id === activeDealId) ?? null
     : null;
 
+  // ---- Scroll horizontal (solo escritorio con mouse) ----
+  // Barra delgada arriba de los encabezados, sincronizada con el tablero,
+  // y flechas que avanzan una columna. En celular/tablet se desliza con
+  // el dedo, asi que no se muestran.
+  const tBoard = useTranslations("Pipelines.board");
+  const isDesktop = useMediaQuery(
+    "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
+  );
+  const boardRef = useRef<HTMLDivElement>(null);
+  const topBarRef = useRef<HTMLDivElement>(null);
+  const [scroll, setScroll] = useState({
+    width: 0,
+    overflow: false,
+    atStart: true,
+    atEnd: true,
+  });
+
+  const measure = useCallback(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const next = {
+      width: el.scrollWidth,
+      overflow: max > 1,
+      atStart: el.scrollLeft <= 1,
+      atEnd: el.scrollLeft >= max - 1,
+    };
+    setScroll((prev) =>
+      prev.width === next.width &&
+      prev.overflow === next.overflow &&
+      prev.atStart === next.atStart &&
+      prev.atEnd === next.atEnd
+        ? prev
+        : next,
+    );
+  }, []);
+
+  // Ancho del contenido: cambia con el numero de etapas o el tamano de la
+  // ventana (el tablero y cada columna se observan).
+  useEffect(() => {
+    const el = boardRef.current;
+    if (!el) return;
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    for (const child of Array.from(el.children)) ro.observe(child);
+    return () => ro.disconnect();
+  }, [measure, sortedStages.length]);
+
+  const showScrollUi = isDesktop && scroll.overflow;
+
+  // La barra de arriba es mas angosta que el tablero (las flechas ocupan
+  // espacio), asi que se sincroniza en proporcion: inicio con inicio y
+  // final con final.
+  const syncScroll = useCallback(
+    (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
+      if (!from || !to) return;
+      const fromMax = from.scrollWidth - from.clientWidth;
+      const toMax = to.scrollWidth - to.clientWidth;
+      const target = fromMax > 0 ? (from.scrollLeft / fromMax) * toMax : 0;
+      if (Math.abs(to.scrollLeft - target) > 1) to.scrollLeft = target;
+    },
+    [],
+  );
+
+  // Al aparecer la barra (o cambiar el ancho), alinearla con el tablero.
+  useEffect(() => {
+    if (showScrollUi) syncScroll(boardRef.current, topBarRef.current);
+  }, [showScrollUi, scroll.width, syncScroll]);
+
+  function handleBoardScroll() {
+    syncScroll(boardRef.current, topBarRef.current);
+    measure();
+  }
+
+  function handleTopBarScroll() {
+    syncScroll(topBarRef.current, boardRef.current);
+  }
+
+  // Avanza el ancho de una columna (mas el espacio entre columnas).
+  function scrollByColumn(dir: 1 | -1) {
+    const el = boardRef.current;
+    if (!el) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
+    const step = (first?.offsetWidth ?? el.clientWidth / 2) + gap;
+    el.scrollBy({ left: dir * step, behavior: "smooth" });
+  }
+
   function handleDragStart(event: DragStartEvent) {
     setActiveDealId(String(event.active.id));
     // Pequena vibracion al levantar la tarjeta con el dedo.
@@ -128,7 +222,49 @@ export function PipelineBoard({
           natural layout. The board can still overflow horizontally on
           lg+ once a pipeline has many stages (columns keep a 260px
           min-width), so a thin scrollbar stays visible on desktop. */}
-      <div className="pipeline-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:snap-none">
+      {showScrollUi && (
+        <div className="mb-2 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => scrollByColumn(-1)}
+            disabled={scroll.atStart}
+            aria-label={tBoard("scrollLeft")}
+            title={tBoard("scrollLeft")}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ChevronLeft className="h-4 w-4" />
+          </button>
+          {/* Barra superior: mismo ancho que el contenido del tablero */}
+          <div
+            ref={topBarRef}
+            onScroll={handleTopBarScroll}
+            className="pipeline-topbar h-2.5 flex-1 overflow-x-auto overflow-y-hidden"
+          >
+            <div style={{ width: scroll.width, height: 1 }} />
+          </div>
+          <button
+            type="button"
+            onClick={() => scrollByColumn(1)}
+            disabled={scroll.atEnd}
+            aria-label={tBoard("scrollRight")}
+            title={tBoard("scrollRight")}
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
+          >
+            <ChevronRight className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Con la barra de arriba visible se oculta la de abajo (una sola barra).
+          Shift + rueda desplaza en horizontal de forma nativa. */}
+      <div
+        ref={boardRef}
+        onScroll={handleBoardScroll}
+        className={cn(
+          "pipeline-scroll flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4 lg:snap-none",
+          showScrollUi && "no-bar",
+        )}
+      >
         {sortedStages.map((stage) => {
           const stageDeals = dealsByStage.get(stage.id) ?? [];
           const probability = computeStageProbability(stage, sortedStages);
@@ -185,8 +321,28 @@ export function PipelineBoard({
       </DragOverlay>
 
       <style jsx>{`
-        .pipeline-scroll {
-          scroll-behavior: smooth;
+        .pipeline-scroll.no-bar {
+          scrollbar-width: none;
+        }
+        .pipeline-scroll.no-bar::-webkit-scrollbar {
+          display: none;
+        }
+        .pipeline-topbar {
+          scrollbar-width: thin;
+          scrollbar-color: var(--border) transparent;
+        }
+        .pipeline-topbar::-webkit-scrollbar {
+          height: 8px;
+        }
+        .pipeline-topbar::-webkit-scrollbar-track {
+          background: transparent;
+        }
+        .pipeline-topbar::-webkit-scrollbar-thumb {
+          background-color: var(--border);
+          border-radius: 9999px;
+        }
+        .pipeline-topbar::-webkit-scrollbar-thumb:hover {
+          background-color: var(--muted-foreground);
         }
         /* On touch devices the peek/snap layout already signals there's
            more to swipe, so the scrollbar is hidden for a clean look.
@@ -203,7 +359,7 @@ export function PipelineBoard({
           }
         }
         @media (hover: hover) and (pointer: fine) {
-          .pipeline-scroll {
+          .pipeline-scroll:not(.no-bar) {
             scrollbar-width: thin;
             scrollbar-color: var(--border) transparent;
           }
@@ -312,17 +468,19 @@ function StageColumn({
             "color-mix(in srgb, " + stage.color + " 7%, transparent)",
         }}
       >
-        <div className="flex items-center justify-between gap-2">
-          {/* Color de la etapa mas brillante en oscuro (stage-title, globals.css) */}
+        <div className="flex items-start justify-between gap-2">
+          {/* Color de la etapa mas brillante en oscuro (stage-title, globals.css).
+              Hasta 2 lineas (alto fijo de 2 lineas en todas las columnas). */}
           <h3
-            className="stage-title flex min-w-0 items-center gap-2 text-sm font-bold uppercase tracking-wide"
+            className="stage-title flex min-h-10 min-w-0 items-start gap-2 text-sm font-bold uppercase leading-5 tracking-wide"
             style={{ "--stage": stage.color } as React.CSSProperties}
+            title={stage.name}
           >
             <span
-              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              className="mt-[5px] h-2.5 w-2.5 shrink-0 rounded-full"
               style={{ backgroundColor: stage.color }}
             />
-            <span className="truncate">{stage.name}</span>
+            <span className="line-clamp-2 break-words">{stage.name}</span>
           </h3>
           <span
             className="shrink-0 rounded-full px-2 py-0.5 text-sm font-bold leading-tight text-foreground"
