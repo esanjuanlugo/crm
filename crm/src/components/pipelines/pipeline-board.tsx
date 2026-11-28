@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   DndContext,
   DragOverlay,
@@ -94,37 +93,22 @@ export function PipelineBoard({
     : null;
 
   // ---- Scroll horizontal (solo escritorio con mouse) ----
-  // Barra delgada arriba de los encabezados, sincronizada con el tablero,
-  // y flechas que avanzan una columna. En celular/tablet se desliza con
-  // el dedo, asi que no se muestran.
-  const tBoard = useTranslations("Pipelines.board");
+  // Barra delgada arriba de los encabezados, sincronizada con el tablero.
+  // En celular/tablet se desliza con el dedo, asi que no se muestra.
   const isDesktop = useMediaQuery(
     "(min-width: 1024px) and (hover: hover) and (pointer: fine)",
   );
   const boardRef = useRef<HTMLDivElement>(null);
   const topBarRef = useRef<HTMLDivElement>(null);
-  const [scroll, setScroll] = useState({
-    width: 0,
-    overflow: false,
-    atStart: true,
-    atEnd: true,
-  });
+  const [scroll, setScroll] = useState({ width: 0, overflow: false });
 
   const measure = useCallback(() => {
     const el = boardRef.current;
     if (!el) return;
     const max = el.scrollWidth - el.clientWidth;
-    const next = {
-      width: el.scrollWidth,
-      overflow: max > 1,
-      atStart: el.scrollLeft <= 1,
-      atEnd: el.scrollLeft >= max - 1,
-    };
+    const next = { width: el.scrollWidth, overflow: max > 1 };
     setScroll((prev) =>
-      prev.width === next.width &&
-      prev.overflow === next.overflow &&
-      prev.atStart === next.atStart &&
-      prev.atEnd === next.atEnd
+      prev.width === next.width && prev.overflow === next.overflow
         ? prev
         : next,
     );
@@ -144,9 +128,8 @@ export function PipelineBoard({
 
   const showScrollUi = isDesktop && scroll.overflow;
 
-  // La barra de arriba es mas angosta que el tablero (las flechas ocupan
-  // espacio), asi que se sincroniza en proporcion: inicio con inicio y
-  // final con final.
+  // Se sincroniza en proporcion (inicio con inicio y final con final) por
+  // si la barra y el tablero no miden exactamente lo mismo.
   const syncScroll = useCallback(
     (from: HTMLDivElement | null, to: HTMLDivElement | null) => {
       if (!from || !to) return;
@@ -165,22 +148,12 @@ export function PipelineBoard({
 
   function handleBoardScroll() {
     syncScroll(boardRef.current, topBarRef.current);
-    measure();
   }
 
   function handleTopBarScroll() {
     syncScroll(topBarRef.current, boardRef.current);
   }
 
-  // Avanza el ancho de una columna (mas el espacio entre columnas).
-  function scrollByColumn(dir: 1 | -1) {
-    const el = boardRef.current;
-    if (!el) return;
-    const first = el.firstElementChild as HTMLElement | null;
-    const gap = parseFloat(getComputedStyle(el).columnGap) || 0;
-    const step = (first?.offsetWidth ?? el.clientWidth / 2) + gap;
-    el.scrollBy({ left: dir * step, behavior: "smooth" });
-  }
 
   function handleDragStart(event: DragStartEvent) {
     setActiveDealId(String(event.active.id));
@@ -223,35 +196,15 @@ export function PipelineBoard({
           lg+ once a pipeline has many stages (columns keep a 260px
           min-width), so a thin scrollbar stays visible on desktop. */}
       {showScrollUi && (
-        <div className="mb-2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => scrollByColumn(-1)}
-            disabled={scroll.atStart}
-            aria-label={tBoard("scrollLeft")}
-            title={tBoard("scrollLeft")}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
-          >
-            <ChevronLeft className="h-4 w-4" />
-          </button>
+        <div className="mb-2">
           {/* Barra superior: mismo ancho que el contenido del tablero */}
           <div
             ref={topBarRef}
             onScroll={handleTopBarScroll}
-            className="pipeline-topbar h-2.5 flex-1 overflow-x-auto overflow-y-hidden"
+            className="pipeline-topbar h-2.5 overflow-x-auto overflow-y-hidden"
           >
             <div style={{ width: scroll.width, height: 1 }} />
           </div>
-          <button
-            type="button"
-            onClick={() => scrollByColumn(1)}
-            disabled={scroll.atEnd}
-            aria-label={tBoard("scrollRight")}
-            title={tBoard("scrollRight")}
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:pointer-events-none disabled:opacity-30"
-          >
-            <ChevronRight className="h-4 w-4" />
-          </button>
         </div>
       )}
 

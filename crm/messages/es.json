@@ -605,8 +605,6 @@
       "toastNotLinkedToAccount": "Tu perfil no está vinculado a una cuenta."
     },
     "board": {
-      "scrollLeft": "Etapas anteriores",
-      "scrollRight": "Etapas siguientes",
       "dropDealHere": "Coloca una oportunidad aquí",
       "addDeal": "Agregar oportunidad"
     },

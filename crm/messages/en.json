@@ -547,8 +547,6 @@
       "toastNotLinkedToAccount": "Your profile is not linked to an account."
     },
     "board": {
-      "scrollLeft": "Previous stages",
-      "scrollRight": "Next stages",
       "dropDealHere": "Drop a deal here",
       "addDeal": "Add Deal"
     },
