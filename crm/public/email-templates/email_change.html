@@ -22,8 +22,13 @@
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="padding-right:10px; vertical-align:middle;">
-                    <!-- Icono decorativo: el nombre Chatwise ya va en texto al lado (alt vacio) -->
-                    <img src="https://chatwise.tech/email-templates/logo.png" width="44" height="44" alt="" style="display:block;border:0;width:44px;height:44px;outline:none;text-decoration:none;">
+                    <!-- Logo solo con HTML/CSS (Gmail no cargaba el PNG). bgcolor deja
+                         el cuadro morado aunque Outlook ignore border-radius. -->
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+                      <tr>
+                        <td width="40" height="40" align="center" valign="middle" bgcolor="#6D4AFF" style="width:40px; height:40px; background-color:#6D4AFF; border-radius:10px; text-align:center; vertical-align:middle; font-size:20px; line-height:40px; mso-line-height-rule:exactly; color:#ffffff;">&#128172;</td>
+                      </tr>
+                    </table>
                   </td>
                   <td style="vertical-align:middle; font-family:-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; font-size:24px; font-weight:700; color:#111827; letter-spacing:-0.3px;">
                     Chat<span style="color:#7c3aed;">wise</span>
