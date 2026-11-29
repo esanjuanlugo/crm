@@ -90,6 +90,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // email-templates/: plantillas y logo de los correos de auth. GoTrue y los
+    // clientes de correo los piden sin sesion, asi que el middleware no corre ahi.
+    '/((?!_next/static|_next/image|favicon.ico|email-templates/|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
   ],
 }
