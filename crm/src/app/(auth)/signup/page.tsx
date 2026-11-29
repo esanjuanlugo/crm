@@ -16,7 +16,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { CheckCircle, UsersRound } from "lucide-react";
+import { UsersRound } from "lucide-react";
+import { CheckEmailCard } from "@/components/auth/check-email-card";
 
 // `useSearchParams` hace que el componente salga del prerenderizado estático
 // a menos que esté envuelto en Suspense — mismo patrón que /login.
@@ -102,38 +103,29 @@ function SignupPageInner() {
   };
 
   if (success) {
+    const loginHref = inviteToken
+      ? `/login?invite=${encodeURIComponent(inviteToken)}`
+      : "/login";
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md border-border bg-card">
-          <CardHeader className="items-center text-center">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-            <CardTitle className="text-xl text-foreground">
-              {t("successTitle")}
-            </CardTitle>
-            <CardDescription className="text-muted-foreground">
-              {t("successDescription", { email })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Link
-              href={
-                inviteToken
-                  ? `/login?invite=${encodeURIComponent(inviteToken)}`
-                  : "/login"
-              }
-            >
-              <Button
-                variant="outline"
-                className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                {t("backToLogin")}
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
+      <CheckEmailCard
+        email={email}
+        variant="signup"
+        onResend={async () => {
+          // Mismo destino que el registro (invitacion o panel).
+          const siteUrl = window.location.origin;
+          const emailRedirectTo = inviteToken
+            ? `${siteUrl}/join/${encodeURIComponent(inviteToken)}`
+            : `${siteUrl}/auth/callback?next=/dashboard`;
+          const { error } = await supabase.auth.resend({
+            type: "signup",
+            email,
+            options: { emailRedirectTo },
+          });
+          return error;
+        }}
+        onWrongEmail={() => setSuccess(false)}
+        loginHref={loginHref}
+      />
     );
   }
 

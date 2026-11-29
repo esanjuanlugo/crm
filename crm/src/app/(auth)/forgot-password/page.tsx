@@ -15,7 +15,8 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { CheckCircle, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { CheckEmailCard } from "@/components/auth/check-email-card";
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("ForgotPassword");
@@ -48,36 +49,18 @@ export default function ForgotPasswordPage() {
 
   if (success) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Card className="w-full max-w-md border-border bg-card">
-          <CardHeader className="items-center text-center">
-            <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-              <CheckCircle className="h-6 w-6 text-primary" />
-            </div>
-
-            <CardTitle className="text-xl text-foreground">
-              {t("success.title")}
-            </CardTitle>
-
-            <CardDescription className="text-muted-foreground">
-              {t("success.description")}{" "}
-              <span className="text-foreground">{email}</span>.{" "}
-              {t("success.checkInbox")}
-            </CardDescription>
-          </CardHeader>
-
-          <CardContent>
-            <Link href="/login">
-              <Button
-                variant="outline"
-                className="w-full border-border text-muted-foreground hover:bg-muted hover:text-foreground"
-              >
-                {t("backToSignIn")}
-              </Button>
-            </Link>
-          </CardContent>
-        </Card>
-      </div>
+      <CheckEmailCard
+        email={email}
+        variant="reset"
+        onResend={async () => {
+          const { error } = await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${window.location.origin}/auth/callback?next=/reset-password`,
+          });
+          return error;
+        }}
+        onWrongEmail={() => setSuccess(false)}
+        loginHref="/login"
+      />
     );
   }
 
