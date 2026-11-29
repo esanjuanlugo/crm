@@ -695,9 +695,8 @@
       "weightedValue": "Ponderado",
       "weightedValueTooltip": "Ingresos esperados: valor de cada oportunidad abierta × probabilidad de su etapa. Las etapas normales van de 10% (la primera) a 90% (la última). No incluye las ganadas ni las perdidas.",
       "wonThisMonth": "Ganadas (mes)",
-      "wonThisMonthTooltip": "Oportunidades que pasaron a la etapa Ganada desde el primer día del mes actual (según su fecha de cierre).",
-      "wonTotal": "Ganadas (total)",
-      "wonTotalTooltip": "Todas las oportunidades en la etapa Ganada de este embudo, sin importar la fecha. Debajo: la suma de su valor.",
+      "wonThisMonthTooltip": "Monto de las oportunidades que pasaron a la etapa Ganada de este embudo desde el primer día del mes actual, según su fecha de cierre (closed_at). Debajo: cuántas oportunidades son.",
+      "wonThisMonthCount": "{count, plural, one {# oportunidad} other {# oportunidades}}",
       "howCalculated": "Cómo se calcula {label}"
     }
   },

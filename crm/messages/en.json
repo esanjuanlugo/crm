@@ -637,9 +637,8 @@
       "weightedValue": "Weighted",
       "weightedValueTooltip": "Expected revenue: each open deal's value × its stage probability. Ordinary stages go from 10% (first) to 90% (last). Won and Lost deals are not included.",
       "wonThisMonth": "Won (month)",
-      "wonThisMonthTooltip": "Deals moved to the Won stage since the first day of the current month (by their close date).",
-      "wonTotal": "Won (total)",
-      "wonTotalTooltip": "Every deal in the Won stage of this pipeline, regardless of date. Below: the sum of their values.",
+      "wonThisMonthTooltip": "Amount of the deals moved to the Won stage of this pipeline since the first day of the current month, by their close date (closed_at). Below: how many deals.",
+      "wonThisMonthCount": "{count, plural, one {# deal} other {# deals}}",
       "howCalculated": "How {label} is calculated"
     }
   },

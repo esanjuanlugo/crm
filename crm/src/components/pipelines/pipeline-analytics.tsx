@@ -15,7 +15,6 @@ import { useLocale, useTranslations } from "next-intl";
 import { computeStageProbability } from "@/lib/pipeline-probability";
 import { isSystemStage, sortStages } from "@/lib/pipelines/stage-status";
 import { dealClosedAt } from "@/lib/dashboard/queries";
-import { cn } from "@/lib/utils";
 
 interface PipelineAnalyticsProps {
   stages: PipelineStage[];
@@ -48,16 +47,9 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
         d.status !== "won" &&
         d.status !== "lost",
     );
-    // Ganadas (total): las que estan en la etapa Ganada de este embudo,
-    // sin importar la fecha. (status se revisa por si la 045 no se aplico.)
-    const wonDeals = deals.filter(
-      (d) => stageById.get(d.stage_id)?.kind === "won" || d.status === "won",
-    );
 
     const totalCount = openDeals.length;
     const totalValue = openDeals.reduce((sum, d) => sum + Number(d.value || 0), 0);
-    const wonTotalCount = wonDeals.length;
-    const wonTotalValue = wonDeals.reduce((sum, d) => sum + Number(d.value || 0), 0);
 
     const weightedValue = openDeals.reduce((sum, d) => {
       const stage = stageById.get(d.stage_id);
@@ -70,17 +62,22 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     // Fecha de cierre real (closed_at, migracion 044), no la ultima edicion.
     const thisMonth = (d: Deal) => new Date(dealClosedAt(d)) >= monthStart;
-    const wonThisMonth = deals.filter(
+    // Solo el embudo seleccionado: la pagina ya pasa sus oportunidades.
+    const wonThisMonthDeals = deals.filter(
       (d) => d.status === "won" && thisMonth(d),
-    ).length;
+    );
+    const wonThisMonth = wonThisMonthDeals.length;
+    const wonThisMonthValue = wonThisMonthDeals.reduce(
+      (sum, d) => sum + Number(d.value || 0),
+      0,
+    );
 
     return {
       totalCount,
       totalValue,
       weightedValue,
       wonThisMonth,
-      wonTotalCount,
-      wonTotalValue,
+      wonThisMonthValue,
     };
   }, [deals, sortedStages]);
 
@@ -99,16 +96,13 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
   return (
     <TooltipProvider>
       {/* Una sola tarjeta; gap-px sobre bg-border dibuja divisores finos.
-          5 columnas en escritorio; en pantallas medianas 3 + 2 (rejilla de
-          6: las tres primeras ocupan 2 y las dos ultimas 3); en celular
-          2 columnas y la ultima a todo lo ancho, sin huecos. */}
-      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/60 md:grid-cols-6 xl:grid-cols-5">
+          4 columnas en escritorio y 2 en celular. */}
+      <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/60 lg:grid-cols-4">
         <Metric
           icon={<BarChart3 className="h-4 w-4 text-muted-foreground" />}
           label={t("totalDeals")}
           value={String(stats.totalCount)}
           tooltip={t("totalDealsTooltip")}
-          className="md:col-span-2 xl:col-span-1"
           t={t}
         />
         <Metric
@@ -116,7 +110,6 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
           label={t("pipelineValue")}
           value={formatCurrency(stats.totalValue, defaultCurrency)}
           tooltip={t("pipelineValueTooltip")}
-          className="md:col-span-2 xl:col-span-1"
           t={t}
         />
         <Metric
@@ -124,25 +117,15 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
           label={t("weightedValue")}
           value={formatCurrency(stats.weightedValue, defaultCurrency)}
           tooltip={t("weightedValueTooltip") + " " + L.probabilities + " " + probText + "."}
-          className="md:col-span-2 xl:col-span-1"
           t={t}
         />
-        {/* Ganadas (mes) y Ganadas (total): mismo trofeo dorado (como WonDeals). */}
+        {/* Ganadas (mes): monto ganado y debajo cuantas oportunidades. */}
         <Metric
           icon={<Trophy className="h-4 w-4 text-amber-400" />}
           label={t("wonThisMonth")}
-          value={String(stats.wonThisMonth)}
+          value={formatCurrency(stats.wonThisMonthValue, defaultCurrency)}
+          sub={t("wonThisMonthCount", { count: stats.wonThisMonth })}
           tooltip={t("wonThisMonthTooltip")}
-          className="md:col-span-3 xl:col-span-1"
-          t={t}
-        />
-        <Metric
-          icon={<Trophy className="h-4 w-4 text-amber-400" />}
-          label={t("wonTotal")}
-          value={String(stats.wonTotalCount)}
-          sub={formatCurrency(stats.wonTotalValue, defaultCurrency)}
-          tooltip={t("wonTotalTooltip")}
-          className="col-span-2 md:col-span-3 xl:col-span-1"
           t={t}
         />
       </div>
@@ -156,7 +139,6 @@ function Metric({
   value,
   sub,
   tooltip,
-  className,
   t,
 }: {
   icon: React.ReactNode;
@@ -165,12 +147,11 @@ function Metric({
   /** Texto pequeno bajo el valor (p. ej. el monto). */
   sub?: string;
   tooltip: string;
-  className?: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   t: any;
 }) {
   return (
-    <div className={cn("group min-w-0 bg-card px-3 py-3 sm:px-4", className)}>
+    <div className="group min-w-0 bg-card px-3 py-3 sm:px-4">
       <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
         <span className="shrink-0">{icon}</span>
         {/* Sin truncar: si no cabe, la etiqueta pasa a una segunda linea. */}
