@@ -4,20 +4,21 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { ChatwiseMark } from "@/components/brand/chatwise-logo";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { UsersRound } from "lucide-react";
+import { Lock, Mail, UserRound } from "lucide-react";
 import { CheckEmailCard } from "@/components/auth/check-email-card";
+import {
+  AuthAlert,
+  AuthField,
+  AuthHeading,
+  AuthShell,
+  AuthSubmit,
+} from "@/components/auth/auth-shell";
+import { isValidEmail, passwordStrength } from "@/lib/auth/password-strength";
+import { cn } from "@/lib/utils";
+
+/** Minimo de caracteres de la contrasena (Supabase usa 6 por defecto). */
+const MIN_PASSWORD = 6;
 
 // `useSearchParams` hace que el componente salga del prerenderizado estático
 // a menos que esté envuelto en Suspense — mismo patrón que /login.
@@ -31,6 +32,7 @@ export default function SignupPage() {
 
 function SignupPageInner() {
   const t = useTranslations("Signup");
+  const tf = useTranslations("AuthForm");
   const searchParams = useSearchParams();
 
   // Cuando el usuario llega aquí desde `/ join / <token>`, conservamos
@@ -48,21 +50,40 @@ function SignupPageInner() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  // Validacion en linea: cada error aparece al salir del campo o al enviar.
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [submitted, setSubmitted] = useState(false);
   const supabase = createClient();
+
+  const show = (field: string) => submitted || touched[field];
+  const touch = (field: string) => () =>
+    setTouched((prev) => ({ ...prev, [field]: true }));
+
+  const emailError =
+    show("email") && !isValidEmail(email) ? tf("emailInvalid") : null;
+  const passwordError =
+    show("password") && password.length < MIN_PASSWORD
+      ? t("passwordTooShort", { min: MIN_PASSWORD })
+      : null;
+  const confirmError =
+    show("confirmPassword") && confirmPassword !== password
+      ? t("passwordMismatch")
+      : null;
+  const passwordsMatch =
+    confirmPassword.length > 0 &&
+    confirmPassword === password &&
+    password.length >= MIN_PASSWORD;
+  const strength = passwordStrength(password);
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setSubmitted(true);
 
-    if (password !== confirmPassword) {
-      setError(t("passwordMismatch"));
-      return;
-    }
-
-    if (password.length < 6) {
-      setError(t("passwordTooShort", { min: 6 }));
-      return;
-    }
+    // Los errores de cada campo se muestran debajo de el.
+    if (!isValidEmail(email)) return;
+    if (password.length < MIN_PASSWORD) return;
+    if (password !== confirmPassword) return;
 
     setLoading(true);
 
@@ -102,10 +123,11 @@ function SignupPageInner() {
     setLoading(false);
   };
 
+  const loginHref = inviteToken
+    ? `/login?invite=${encodeURIComponent(inviteToken)}`
+    : "/login";
+
   if (success) {
-    const loginHref = inviteToken
-      ? `/login?invite=${encodeURIComponent(inviteToken)}`
-      : "/login";
     return (
       <CheckEmailCard
         email={email}
@@ -129,123 +151,121 @@ function SignupPageInner() {
     );
   }
 
+  const strengthLabel = [
+    "",
+    tf("strengthWeak"),
+    tf("strengthMedium"),
+    tf("strengthStrong"),
+  ][strength];
+  const strengthColor = [
+    "bg-muted-foreground/30",
+    "bg-red-500",
+    "bg-amber-500",
+    "bg-emerald-500",
+  ][strength];
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
-        <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            {inviteToken ? (
-              <UsersRound className="h-6 w-6 text-primary" />
-            ) : (
-              <ChatwiseMark className="h-10 w-10" />
-            )}
+    <AuthShell>
+      <AuthHeading
+        title={inviteToken ? t("inviteTitle") : t("title")}
+        description={inviteToken ? t("inviteDescription") : t("description")}
+      />
+
+      <form onSubmit={handleSignup} noValidate className="flex flex-col gap-4">
+        {error && <AuthAlert>{error}</AuthAlert>}
+
+        <AuthField
+          id="fullName"
+          label={t("fullName")}
+          icon={UserRound}
+          value={fullName}
+          onChange={setFullName}
+          placeholder={t("fullNamePlaceholder")}
+          autoComplete="name"
+          required
+        />
+
+        <AuthField
+          id="email"
+          label={t("email")}
+          icon={Mail}
+          type="email"
+          value={email}
+          onChange={setEmail}
+          onBlur={touch("email")}
+          placeholder={t("emailPlaceholder")}
+          autoComplete="email"
+          required
+          error={emailError}
+        />
+
+        <AuthField
+          id="password"
+          label={t("password")}
+          icon={Lock}
+          type="password"
+          value={password}
+          onChange={setPassword}
+          onBlur={touch("password")}
+          placeholder={t("passwordPlaceholder")}
+          autoComplete="new-password"
+          required
+          error={passwordError}
+        >
+          {/* Fuerza de la contrasena: 3 niveles y el minimo visible */}
+          <div className="mt-0.5 flex items-center gap-3">
+            <div className="flex flex-1 gap-1" aria-hidden>
+              {[1, 2, 3].map((level) => (
+                <span
+                  key={level}
+                  className={cn(
+                    "h-1 flex-1 rounded-full transition-colors",
+                    strength >= level ? strengthColor : "bg-muted-foreground/20",
+                  )}
+                />
+              ))}
+            </div>
+            <span className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
+              {strength > 0
+                ? strengthLabel
+                : tf("minChars", { min: MIN_PASSWORD })}
+            </span>
           </div>
-          <CardTitle className="text-xl text-foreground">
-            {inviteToken ? t("inviteTitle") : t("title")}
-          </CardTitle>
-          <CardDescription className="text-muted-foreground">
-            {inviteToken ? t("inviteDescription") : t("description")}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleSignup} className="flex flex-col gap-4">
-            {error && (
-              <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-                {error}
-              </div>
-            )}
+        </AuthField>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="fullName" className="text-muted-foreground">
-                {t("fullName")}
-              </Label>
+        <AuthField
+          id="confirmPassword"
+          label={t("confirmPassword")}
+          icon={Lock}
+          type="password"
+          value={confirmPassword}
+          onChange={setConfirmPassword}
+          onBlur={touch("confirmPassword")}
+          placeholder={t("confirmPasswordPlaceholder")}
+          autoComplete="new-password"
+          required
+          error={confirmError}
+          valid={passwordsMatch}
+        />
 
-              <Input
-                id="fullName"
-                type="text"
-                placeholder={t("fullNamePlaceholder")}
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-            </div>
+        <AuthSubmit loading={loading} loadingText={t("creatingAccount")}>
+          {t("submitButton")}
+        </AuthSubmit>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email" className="text-muted-foreground">
-                {t("email")}
-              </Label>
+        <p className="text-center text-xs text-muted-foreground">
+          {tf("terms")}
+        </p>
+      </form>
 
-              <Input
-                id="email"
-                type="email"
-                placeholder={t("emailPlaceholder")}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password" className="text-muted-foreground">
-                {t("password")}
-              </Label>
-
-              <Input
-                id="password"
-                type="password"
-                placeholder={t("passwordPlaceholder")}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label
-                htmlFor="confirmPassword"
-                className="text-muted-foreground"
-              >
-                {t("confirmPassword")}
-              </Label>
-
-              <Input
-                id="confirmPassword"
-                type="password"
-                placeholder={t("confirmPasswordPlaceholder")}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={loading}
-              className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              {loading ? t("creatingAccount") : t("submitButton")}
-            </Button>
-          </form>
-
-          <p className="mt-6 text-center text-sm text-muted-foreground">
-            {t("alreadyHaveAccount")}{" "}
-            <Link
-              href={
-                inviteToken
-                  ? `/login?invite=${encodeURIComponent(inviteToken)}`
-                  : "/login"
-              }
-              className="text-primary hover:text-primary/80"
-            >
-              {t("loginLink")}
-            </Link>
-          </p>
-        </CardContent>
-      </Card>
-    </div>
+      <p className="mt-6 border-t border-border/60 pt-6 text-center text-sm text-muted-foreground">
+        {t("alreadyHaveAccount")}{" "}
+        <Link
+          href={loginHref}
+          className="font-medium text-primary transition hover:text-primary/80"
+        >
+          {t("loginLink")}
+        </Link>
+      </p>
+    </AuthShell>
   );
 }

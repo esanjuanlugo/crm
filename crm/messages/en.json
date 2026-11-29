@@ -14,6 +14,46 @@
     "noAccount": "Don't have an account?",
     "createAccount": "Create account"
   },
+  "AuthForm": {
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "emailInvalid": "Enter a valid email address",
+    "minChars": "At least {min} characters",
+    "strengthWeak": "Weak",
+    "strengthMedium": "Medium",
+    "strengthStrong": "Strong",
+    "terms": "By creating your account you accept the Terms and the Privacy Notice."
+  },
+  "ForgotPassword": {
+    "title": "Reset password",
+    "description": "Enter your email and we will send you a link to reset your password",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "sending": "Sending...",
+    "sendResetLink": "Send reset link",
+    "backToSignIn": "Back to sign in"
+  },
+  "Signup": {
+    "title": "Create account",
+    "description": "Create your Chatwise account and start selling on WhatsApp",
+    "inviteTitle": "Create account and join",
+    "inviteDescription": "Verify your email, then accept the invitation to join your team.",
+    "fullName": "Full name",
+    "fullNamePlaceholder": "Jane Doe",
+    "email": "Email",
+    "emailPlaceholder": "you@example.com",
+    "password": "Password",
+    "passwordPlaceholder": "At least 6 characters",
+    "confirmPassword": "Confirm password",
+    "confirmPasswordPlaceholder": "Repeat your password",
+    "submitButton": "Create account",
+    "creatingAccount": "Creating account...",
+    "alreadyHaveAccount": "Already have an account?",
+    "loginLink": "Sign in",
+    "passwordMismatch": "Passwords do not match",
+    "passwordTooShort": "Password must be at least {min} characters",
+    "error": "Something went wrong while creating the account"
+  },
   "CheckEmail": {
     "title": "Check your email",
     "sentTo": "We sent a link to:",

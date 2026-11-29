@@ -14,6 +14,46 @@
     "noAccount": "계정이 없으신가요?",
     "createAccount": "계정 만들기"
   },
+  "AuthForm": {
+    "showPassword": "비밀번호 표시",
+    "hidePassword": "비밀번호 숨기기",
+    "emailInvalid": "올바른 이메일 주소를 입력하세요",
+    "minChars": "최소 {min}자",
+    "strengthWeak": "약함",
+    "strengthMedium": "보통",
+    "strengthStrong": "강함",
+    "terms": "계정을 만들면 이용약관 및 개인정보 처리방침에 동의하게 됩니다."
+  },
+  "ForgotPassword": {
+    "title": "비밀번호 재설정",
+    "description": "이메일을 입력하시면 비밀번호 재설정 링크를 보내드립니다",
+    "email": "이메일",
+    "emailPlaceholder": "you@example.com",
+    "sending": "보내는 중...",
+    "sendResetLink": "재설정 링크 보내기",
+    "backToSignIn": "로그인으로 돌아가기"
+  },
+  "Signup": {
+    "title": "계정 만들기",
+    "description": "Chatwise 계정을 만들고 WhatsApp으로 판매를 시작하세요",
+    "inviteTitle": "계정 만들고 참여하기",
+    "inviteDescription": "이메일을 인증한 다음 초대를 수락해 팀에 참여하세요.",
+    "fullName": "이름",
+    "fullNamePlaceholder": "홍길동",
+    "email": "이메일",
+    "emailPlaceholder": "you@example.com",
+    "password": "비밀번호",
+    "passwordPlaceholder": "6자 이상",
+    "confirmPassword": "비밀번호 확인",
+    "confirmPasswordPlaceholder": "비밀번호를 다시 입력하세요",
+    "submitButton": "계정 만들기",
+    "creatingAccount": "계정 만드는 중...",
+    "alreadyHaveAccount": "이미 계정이 있으신가요?",
+    "loginLink": "로그인",
+    "passwordMismatch": "비밀번호가 일치하지 않습니다",
+    "passwordTooShort": "비밀번호는 {min}자 이상이어야 합니다",
+    "error": "계정을 만드는 중 오류가 발생했습니다"
+  },
   "CheckEmail": {
     "title": "이메일을 확인하세요",
     "sentTo": "다음 주소로 링크를 보냈습니다:",

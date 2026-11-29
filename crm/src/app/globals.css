@@ -375,3 +375,24 @@ html { scroll-behavior: smooth; }
 html[data-mode="light"] .stage-title {
   color: color-mix(in srgb, var(--stage) 80%, black);
 }
+
+/* Formularios de acceso (AuthField): Chrome pinta los campos autocompletados
+   de azul grisaceo. Una sombra interior del color del input lo tapa y el
+   texto conserva el color del tema; en foco se suma el anillo morado. */
+.auth-input:-webkit-autofill,
+.auth-input:-webkit-autofill:hover {
+  -webkit-box-shadow: 0 0 0 1000px var(--muted) inset;
+  box-shadow: 0 0 0 1000px var(--muted) inset;
+  -webkit-text-fill-color: var(--foreground);
+  caret-color: var(--foreground);
+  transition: background-color 9999s ease-out 0s;
+}
+.auth-input:-webkit-autofill:focus {
+  -webkit-box-shadow:
+    0 0 0 1000px var(--muted) inset,
+    0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent);
+  box-shadow:
+    0 0 0 1000px var(--muted) inset,
+    0 0 0 4px color-mix(in srgb, var(--primary) 15%, transparent);
+  -webkit-text-fill-color: var(--foreground);
+}

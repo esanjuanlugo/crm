@@ -14,6 +14,16 @@
     "noAccount": "¿No tienes una cuenta?",
     "createAccount": "Crear cuenta"
   },
+  "AuthForm": {
+    "showPassword": "Mostrar contraseña",
+    "hidePassword": "Ocultar contraseña",
+    "emailInvalid": "Escribe un correo electrónico válido",
+    "minChars": "Mínimo {min} caracteres",
+    "strengthWeak": "Débil",
+    "strengthMedium": "Media",
+    "strengthStrong": "Fuerte",
+    "terms": "Al crear tu cuenta aceptas los Términos y el Aviso de privacidad."
+  },
   "CheckEmail": {
     "title": "Revisa tu correo electrónico",
     "sentTo": "Te enviamos un enlace a:",
@@ -43,7 +53,7 @@
   },
   "Signup": {
     "title": "Crear cuenta",
-    "description": "Comienza a utilizar CRM Template para WhatsApp",
+    "description": "Crea tu cuenta de Chatwise y empieza a vender por WhatsApp",
     "inviteTitle": "Crear cuenta y unirse",
     "inviteDescription": "Verifica tu correo electrónico y luego acepta la invitación para unirte a tu equipo.",
     "fullName": "Nombre completo",

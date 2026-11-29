@@ -3,34 +3,37 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ChatwiseMark } from "@/components/brand/chatwise-logo";
 import { createClient } from "@/lib/supabase/client";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Mail } from "lucide-react";
 import { CheckEmailCard } from "@/components/auth/check-email-card";
+import {
+  AuthAlert,
+  AuthField,
+  AuthHeading,
+  AuthShell,
+  AuthSubmit,
+} from "@/components/auth/auth-shell";
+import { isValidEmail } from "@/lib/auth/password-strength";
 
 export default function ForgotPasswordPage() {
   const t = useTranslations("ForgotPassword");
+  const tf = useTranslations("AuthForm");
 
   const [email, setEmail] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [touched, setTouched] = useState(false);
 
   const supabase = createClient();
+
+  const emailError = touched && !isValidEmail(email) ? tf("emailInvalid") : null;
 
   const handleReset = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    setTouched(true);
+    if (!isValidEmail(email)) return;
     setLoading(true);
 
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
@@ -65,64 +68,38 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      <Card className="w-full max-w-md border-border bg-card">
-        <CardHeader className="items-center text-center">
-          <div className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-primary/10">
-            <ChatwiseMark className="h-10 w-10" />
-          </div>
+    <AuthShell>
+      <AuthHeading title={t("title")} description={t("description")} />
 
-          <CardTitle className="text-xl text-foreground">
-            {t("title")}
-          </CardTitle>
+      <form onSubmit={handleReset} noValidate className="flex flex-col gap-4">
+        {error && <AuthAlert>{error}</AuthAlert>}
 
-          <CardDescription className="text-muted-foreground">
-            {t("description")}
-          </CardDescription>
-        </CardHeader>
+        <AuthField
+          id="email"
+          label={t("email")}
+          icon={Mail}
+          type="email"
+          value={email}
+          onChange={setEmail}
+          onBlur={() => setTouched(true)}
+          placeholder={t("emailPlaceholder")}
+          autoComplete="email"
+          required
+          error={emailError}
+        />
 
-        <CardContent>
-          <form onSubmit={handleReset} className="flex flex-col gap-4">
-            {error && (
-              <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
-                {error}
-              </div>
-            )}
+        <AuthSubmit loading={loading} loadingText={t("sending")}>
+          {t("sendResetLink")}
+        </AuthSubmit>
+      </form>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email" className="text-muted-foreground">
-                {t("email")}
-              </Label>
-
-              <Input
-                id="email"
-                type="email"
-                placeholder={t("emailPlaceholder")}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                className="border-border bg-muted text-foreground placeholder:text-muted-foreground focus-visible:border-primary focus-visible:ring-primary/20"
-              />
-            </div>
-
-            <Button
-              type="submit"
-              disabled={loading}
-              className="mt-2 h-10 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-            >
-              {loading ? t("sending") : t("sendResetLink")}
-            </Button>
-          </form>
-
-          <Link
-            href="/login"
-            className="mt-6 flex items-center justify-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-          >
-            <ArrowLeft className="h-4 w-4" />
-            {t("backToSignIn")}
-          </Link>
-        </CardContent>
-      </Card>
-    </div>
+      <Link
+        href="/login"
+        className="mt-6 flex items-center justify-center gap-2 border-t border-border/60 pt-6 text-sm text-muted-foreground transition hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        {t("backToSignIn")}
+      </Link>
+    </AuthShell>
   );
 }
