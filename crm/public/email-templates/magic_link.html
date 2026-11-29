@@ -22,12 +22,25 @@
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="padding-right:10px; vertical-align:middle;">
-                    <!-- Logo en una celda morada: si el cliente bloquea la imagen se ve
-                         el cuadro morado (bgcolor tambien para Outlook). Nombre v2 para
-                         evitar la cache rota de Gmail de logo.png. -->
+                    <!-- Logo de Chatwise solo con HTML/CSS (sin imagenes): cuadro morado,
+                         burbuja blanca con la estrella y colita. En Outlook se ocultan
+                         la colita y los bordes redondeados; quedan cuadro y burbuja. -->
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td width="40" height="40" align="center" valign="middle" bgcolor="#6D4AFF" style="width:40px; height:40px; background-color:#6D4AFF; border-radius:10px; text-align:center; vertical-align:middle; font-size:0; line-height:0;"><img src="https://chatwise.tech/email-templates/chatwise-logo-email-v2.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:10px"></td>
+                        <td width="40" height="40" align="center" valign="middle" bgcolor="#6D4AFF" style="width:40px; height:40px; background-color:#6D4AFF; border-radius:10px; text-align:center; vertical-align:middle; padding:0;">
+                          <table role="presentation" align="center" cellpadding="0" cellspacing="0" border="0" style="margin:0 auto;">
+                            <tr>
+                              <td width="24" height="18" align="center" valign="middle" bgcolor="#ffffff" style="width:24px; height:18px; background-color:#ffffff; border-radius:5px; text-align:center; vertical-align:middle; font-family:Arial, Helvetica, sans-serif; font-size:12px; line-height:18px; mso-line-height-rule:exactly; font-weight:bold; color:#6D4AFF;">&#10022;</td>
+                            </tr>
+                            <!--[if !mso]><!-->
+                            <tr>
+                              <td align="left" style="font-size:0; line-height:0; padding:0 0 0 5px;">
+                                <div style="width:0; height:0; font-size:0; line-height:0; border-top:5px solid #ffffff; border-left:3px solid transparent; border-right:3px solid transparent;"></div>
+                              </td>
+                            </tr>
+                            <!--<![endif]-->
+                          </table>
+                        </td>
                       </tr>
                     </table>
                   </td>

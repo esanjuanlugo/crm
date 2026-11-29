@@ -12,10 +12,10 @@ en `public/email-templates/`. Next.js las publica como archivos estáticos:
 | Enlace de acceso (magic link) | `magic_link.html` | https://chatwise.tech/email-templates/magic_link.html |
 | Cambio de correo | `email_change.html` | https://chatwise.tech/email-templates/email_change.html |
 
-El logo (`logo.png`, 240 × 240 px, fondo transparente) se generó a partir de
-`public/chatwise-logo.svg` y los correos lo cargan desde
-`https://chatwise.tech/email-templates/logo.png`. Se usa PNG porque Gmail no
-muestra SVG.
+El logo está dibujado solo con HTML y CSS inline (cuadro morado #6D4AFF,
+burbuja blanca con la estrella ✦ y colita), sin imágenes: Gmail bloqueaba o
+guardaba en caché como rota la imagen del logo. En Outlook de escritorio se ven
+el cuadro y la burbuja sin bordes redondeados ni colita.
 
 ## Variables del servicio `auth` (GoTrue)
 
