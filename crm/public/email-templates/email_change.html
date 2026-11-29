@@ -22,11 +22,12 @@
               <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                 <tr>
                   <td style="padding-right:10px; vertical-align:middle;">
-                    <!-- Logo solo con HTML/CSS (Gmail no cargaba el PNG). bgcolor deja
-                         el cuadro morado aunque Outlook ignore border-radius. -->
+                    <!-- Logo en una celda morada: si el cliente bloquea la imagen se ve
+                         el cuadro morado (bgcolor tambien para Outlook). Nombre v2 para
+                         evitar la cache rota de Gmail de logo.png. -->
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td width="40" height="40" align="center" valign="middle" bgcolor="#6D4AFF" style="width:40px; height:40px; background-color:#6D4AFF; border-radius:10px; text-align:center; vertical-align:middle; font-size:20px; line-height:40px; mso-line-height-rule:exactly; color:#ffffff;">&#128172;</td>
+                        <td width="40" height="40" align="center" valign="middle" bgcolor="#6D4AFF" style="width:40px; height:40px; background-color:#6D4AFF; border-radius:10px; text-align:center; vertical-align:middle; font-size:0; line-height:0;"><img src="https://chatwise.tech/email-templates/chatwise-logo-email-v2.png" width="40" height="40" alt="" style="display:block;border:0;border-radius:10px"></td>
                       </tr>
                     </table>
                   </td>
