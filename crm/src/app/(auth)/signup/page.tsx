@@ -13,9 +13,9 @@ import {
   AuthHeading,
   AuthShell,
   AuthSubmit,
+  PasswordStrengthMeter,
 } from "@/components/auth/auth-shell";
 import { isValidEmail, passwordStrength } from "@/lib/auth/password-strength";
-import { cn } from "@/lib/utils";
 
 /** Minimo de caracteres de la contrasena (Supabase usa 6 por defecto). */
 const MIN_PASSWORD = 6;
@@ -151,19 +151,6 @@ function SignupPageInner() {
     );
   }
 
-  const strengthLabel = [
-    "",
-    tf("strengthWeak"),
-    tf("strengthMedium"),
-    tf("strengthStrong"),
-  ][strength];
-  const strengthColor = [
-    "bg-muted-foreground/30",
-    "bg-red-500",
-    "bg-amber-500",
-    "bg-emerald-500",
-  ][strength];
-
   return (
     <AuthShell>
       <AuthHeading
@@ -212,25 +199,7 @@ function SignupPageInner() {
           required
           error={passwordError}
         >
-          {/* Fuerza de la contrasena: 3 niveles y el minimo visible */}
-          <div className="mt-0.5 flex items-center gap-3">
-            <div className="flex flex-1 gap-1" aria-hidden>
-              {[1, 2, 3].map((level) => (
-                <span
-                  key={level}
-                  className={cn(
-                    "h-1 flex-1 rounded-full transition-colors",
-                    strength >= level ? strengthColor : "bg-muted-foreground/20",
-                  )}
-                />
-              ))}
-            </div>
-            <span className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
-              {strength > 0
-                ? strengthLabel
-                : tf("minChars", { min: MIN_PASSWORD })}
-            </span>
-          </div>
+          <PasswordStrengthMeter strength={strength} minLength={MIN_PASSWORD} />
         </AuthField>
 
         <AuthField

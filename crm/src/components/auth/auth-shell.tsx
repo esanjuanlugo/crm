@@ -190,17 +190,20 @@ export function AuthField({
 /** Boton principal de los formularios de acceso, con spinner al enviar. */
 export function AuthSubmit({
   loading,
+  disabled,
   children,
   loadingText,
 }: {
   loading: boolean;
+  /** Deshabilitado ademas de mientras envia (p. ej. formulario incompleto). */
+  disabled?: boolean;
   children: ReactNode;
   loadingText: string;
 }) {
   return (
     <button
       type="submit"
-      disabled={loading}
+      disabled={loading || disabled}
       aria-busy={loading || undefined}
       className="mt-1 flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary text-sm font-semibold text-primary-foreground shadow-lg shadow-primary/25 transition hover:bg-primary/90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
     >
@@ -212,5 +215,81 @@ export function AuthSubmit({
       )}
       {loading ? loadingText : children}
     </button>
+  );
+}
+
+/** Icono grande en un circulo con brillo suave (sobre, llave, check...). */
+export function AuthIconBadge({
+  icon: Icon,
+  tone = "primary",
+}: {
+  icon: LucideIcon;
+  tone?: "primary" | "success" | "danger";
+}) {
+  const tones = {
+    primary: {
+      glow: "bg-primary/25",
+      ring: "border-primary/30 bg-primary/15",
+      icon: "text-primary",
+    },
+    success: {
+      glow: "bg-emerald-500/25",
+      ring: "border-emerald-500/30 bg-emerald-500/15",
+      icon: "text-emerald-500",
+    },
+    danger: {
+      glow: "bg-red-500/25",
+      ring: "border-red-500/30 bg-red-500/15",
+      icon: "text-red-500",
+    },
+  }[tone];
+  return (
+    <div className="relative mx-auto mb-6 flex h-20 w-20 items-center justify-center">
+      <div className={cn("absolute inset-0 rounded-full blur-xl", tones.glow)} />
+      <div
+        className={cn(
+          "relative flex h-20 w-20 items-center justify-center rounded-full border",
+          tones.ring,
+        )}
+      >
+        <Icon className={cn("h-9 w-9", tones.icon)} />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Fuerza de la contrasena en 3 niveles (debil / media / fuerte); mientras
+ * esta vacia muestra el minimo de caracteres.
+ */
+export function PasswordStrengthMeter({
+  strength,
+  minLength,
+}: {
+  strength: 0 | 1 | 2 | 3;
+  minLength: number;
+}) {
+  const t = useTranslations("AuthForm");
+  const label = ["", t("strengthWeak"), t("strengthMedium"), t("strengthStrong")][
+    strength
+  ];
+  const color = ["", "bg-red-500", "bg-amber-500", "bg-emerald-500"][strength];
+  return (
+    <div className="mt-0.5 flex items-center gap-3">
+      <div className="flex flex-1 gap-1" aria-hidden>
+        {[1, 2, 3].map((level) => (
+          <span
+            key={level}
+            className={cn(
+              "h-1 flex-1 rounded-full transition-colors",
+              strength >= level ? color : "bg-muted-foreground/20",
+            )}
+          />
+        ))}
+      </div>
+      <span className="shrink-0 text-xs text-muted-foreground" aria-live="polite">
+        {strength > 0 ? label : t("minChars", { min: minLength })}
+      </span>
+    </div>
   );
 }

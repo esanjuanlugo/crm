@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { ArrowLeft, ExternalLink, Loader2, Mail, RotateCw } from "lucide-react";
-import { AuthShell } from "@/components/auth/auth-shell";
+import { AuthIconBadge, AuthShell } from "@/components/auth/auth-shell";
 
 /** Segundos de espera entre reenvios (Supabase tambien limita el envio). */
 export const RESEND_COOLDOWN_SECONDS = 60;
@@ -69,13 +69,7 @@ export function CheckEmailCard({
 
   return (
     <AuthShell className="text-center">
-      {/* Icono de sobre en un circulo con brillo suave */}
-      <div className="relative mx-auto mb-6 flex h-20 w-20 items-center justify-center">
-        <div className="absolute inset-0 rounded-full bg-primary/25 blur-xl" />
-        <div className="relative flex h-20 w-20 items-center justify-center rounded-full border border-primary/30 bg-primary/15">
-          <Mail className="h-9 w-9 text-primary" />
-        </div>
-      </div>
+      <AuthIconBadge icon={Mail} />
 
       <h1 className="text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
         {t("title")}

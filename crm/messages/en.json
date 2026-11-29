@@ -54,6 +54,28 @@
     "passwordTooShort": "Password must be at least {min} characters",
     "error": "Something went wrong while creating the account"
   },
+  "ResetPassword": {
+    "title": "Reset password",
+    "description": "Create a new password for your account",
+    "password": "New password",
+    "passwordPlaceholder": "Enter your new password",
+    "confirmPassword": "Confirm password",
+    "confirmPasswordPlaceholder": "Repeat your new password",
+    "updating": "Updating...",
+    "updatePassword": "Update password",
+    "successTitle": "Password updated",
+    "successDescription": "Your password was changed. You can now use it to sign in.",
+    "successToast": "Password updated",
+    "goToDashboard": "Go to dashboard",
+    "passwordMismatch": "Passwords do not match",
+    "passwordTooShort": "Password must be at least {min} characters",
+    "error": "We couldn’t update the password.",
+    "checking": "Checking the link...",
+    "expiredTitle": "The link expired or was already used",
+    "expiredDescription": "Recovery links work only once and expire after a while. Request a new one to reset your password.",
+    "requestNewLink": "Request a new link",
+    "backToSignIn": "Back to sign in"
+  },
   "CheckEmail": {
     "title": "Check your email",
     "sentTo": "We sent a link to:",
