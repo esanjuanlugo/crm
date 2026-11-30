@@ -398,6 +398,9 @@
       "deals": "Deals",
       "noTags": "No tags",
       "noDeals": "No deals",
+      "showAllDeals": "View all ({count})",
+      "showLessDeals": "Show less",
+      "openDeal": "Open in pipelines",
       "addNotePlaceholder": "Add a note..."
     },
     "aiBanner": {

@@ -79,6 +79,13 @@ export default function PipelinesPage() {
   const [editingDeal, setEditingDeal] = useState<Deal | null>(null);
   const [defaultStageId, setDefaultStageId] = useState<string>("");
 
+  // Enlace desde la bandeja: /pipelines?pipeline=<id>&deal=<id>. Se lee una
+  // vez al abrir la pagina; si el embudo no existe (o no hay acceso) se
+  // abre el embudo por defecto sin errores.
+  const deepLink = useRef<{ pipeline: string | null; deal: string | null } | null>(
+    null,
+  );
+
   // Guard against double-seeding (React StrictMode double-effect in dev).
   const seedAttempted = useRef(false);
 
@@ -154,6 +161,10 @@ export default function PipelinesPage() {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      if (deepLink.current === null) {
+        const params = new URLSearchParams(window.location.search);
+        deepLink.current = { pipeline: params.get("pipeline"), deal: params.get("deal") };
+      }
       let list = await loadPipelines();
 
       if (list.length === 0 && !seedAttempted.current) {
@@ -165,8 +176,13 @@ export default function PipelinesPage() {
       if (cancelled) return;
       setPipelines(list);
       if (list.length > 0) {
+        const linked = deepLink.current?.pipeline;
         setSelectedPipelineId((prev) =>
-          prev && list.some((p) => p.id === prev) ? prev : list[0].id,
+          linked && list.some((p) => p.id === linked)
+            ? linked
+            : prev && list.some((p) => p.id === prev)
+              ? prev
+              : list[0].id,
         );
       } else {
         setSelectedPipelineId("");
@@ -204,6 +220,32 @@ export default function PipelinesPage() {
       cancelled = true;
     };
   }, [selectedPipelineId, loadStages, loadDeals]);
+
+  // Cuando cargan las oportunidades del embudo enlazado: abrir el detalle,
+  // hacer scroll hasta la tarjeta y resaltarla un momento.
+  useEffect(() => {
+    const link = deepLink.current;
+    if (!link?.deal || loading || !selectedPipelineId || stages.length === 0) return;
+    const deal = deals.find((d) => d.id === link.deal);
+    // Si no esta (p. ej. el embudo enlazado no existia), se descarta el enlace.
+    deepLink.current = { pipeline: null, deal: null };
+    window.history.replaceState(null, "", window.location.pathname);
+    if (!deal) return;
+    setEditingDeal(deal);
+    setDefaultStageId(deal.stage_id);
+    setDealFormOpen(true);
+    // Sin cancelar en la limpieza: el enlace ya se consumio arriba y el
+    // doble efecto de StrictMode no debe perder el scroll.
+    window.requestAnimationFrame(() => {
+      const card = document.querySelector<HTMLElement>(
+        `[data-deal-id="${CSS.escape(deal.id)}"]`,
+      );
+      if (!card) return;
+      card.scrollIntoView({ behavior: "smooth", block: "center", inline: "center" });
+      card.classList.add("deal-highlight");
+      window.setTimeout(() => card.classList.remove("deal-highlight"), 2400);
+    });
+  },[deals, stages, loading, selectedPipelineId]);
 
   const refreshPipelines = useCallback(async () => {
     const list = await loadPipelines();

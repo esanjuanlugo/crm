@@ -16,8 +16,14 @@ import {
   StickyNote,
   Plus,
 } from "lucide-react";
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  CONTACT_DEALS_PREVIEW,
+  dealHref,
+  dealStatus,
+  sortContactDeals,
+} from "@/lib/inbox/contact-deals";
 import { format } from "date-fns";
 import { useTranslations } from "next-intl";
 
@@ -36,6 +42,8 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
+  // Contacto cuya lista de oportunidades esta expandida ("Ver todas").
+  const [showAllDealsFor, setShowAllDealsFor] = useState<string | null>(null);
 
   const fetchContactData = useCallback(async () => {
     if (!contact) return;
@@ -130,9 +138,18 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const displayName = contact.name || contact.phone;
   const initials = displayName.charAt(0).toUpperCase();
 
+  // Abiertas (por etapa), luego ganadas y al final perdidas.
+  const sortedDeals = sortContactDeals(deals);
+  const showAllDeals = showAllDealsFor === contact.id;
+  const visibleDeals = showAllDeals
+    ? sortedDeals
+    : sortedDeals.slice(0, CONTACT_DEALS_PREVIEW);
+
   return (
     <div className="flex h-full w-70 flex-col border-l border-border bg-card">
-      <ScrollArea className="flex-1">
+      {/* Scroll vertical propio hasta el final de la pantalla; min-h-0
+          deja que el panel se encoja dentro de la columna flex. */}
+      <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="p-4">
           {/* Contact Info */}
           <div className="flex flex-col items-center text-center">
@@ -215,15 +232,20 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
             <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <DollarSign className="h-3 w-3" />
               {tSidebar("deals")}
+              {deals.length > 0 && (
+                <span className="text-muted-foreground/70">· {deals.length}</span>
+              )}
             </div>
             <div className="mt-2 space-y-2">
               {deals.length === 0 ? (
                 <p className="px-1 text-xs text-muted-foreground">{tSidebar("noDeals")}</p>
               ) : (
-                deals.map((deal) => (
-                  <div
+                visibleDeals.map((deal) => (
+                  <Link
                     key={deal.id}
-                    className="rounded-lg bg-muted px-3 py-2"
+                    href={dealHref(deal)}
+                    title={tSidebar("openDeal")}
+                    className="block cursor-pointer rounded-lg border border-transparent bg-muted px-3 py-2 transition-colors hover:border-primary/40 hover:bg-muted/70 focus-visible:border-primary focus-visible:outline-none"
                   >
                     <p className="text-sm font-medium text-foreground">
                       {deal.title}
@@ -233,20 +255,39 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                         {deal.currency ?? "$"}
                         {deal.value.toLocaleString()}
                       </span>
-                      {deal.stage && (
-                        <span
-                          className="rounded-full px-1.5 py-0.5 text-[10px]"
-                          style={{
-                            backgroundColor: `${deal.stage.color}20`,
-                            color: deal.stage.color,
-                          }}
-                        >
-                          {deal.stage.name}
-                        </span>
-                      )}
+                      {deal.stage &&
+                        (dealStatus(deal) === "won" ? (
+                          // Mismo dorado que "Ultimas ganadas" del panel.
+                          <span className="rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] text-amber-400">
+                            {deal.stage.name}
+                          </span>
+                        ) : (
+                          <span
+                            className="rounded-full px-1.5 py-0.5 text-[10px]"
+                            style={{
+                              backgroundColor: `${deal.stage.color}20`,
+                              color: deal.stage.color,
+                            }}
+                          >
+                            {deal.stage.name}
+                          </span>
+                        ))}
                     </div>
-                  </div>
+                  </Link>
                 ))
+              )}
+              {sortedDeals.length > CONTACT_DEALS_PREVIEW && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowAllDealsFor(showAllDeals ? null : contact.id)
+                  }
+                  className="w-full rounded-lg px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
+                >
+                  {showAllDeals
+                    ? tSidebar("showLessDeals")
+                    : tSidebar("showAllDeals", { count: sortedDeals.length })}
+                </button>
               )}
             </div>
           </div>
@@ -297,7 +338,7 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
             </div>
           </div>
         </div>
-      </ScrollArea>
+      </div>
     </div>
   );
 }

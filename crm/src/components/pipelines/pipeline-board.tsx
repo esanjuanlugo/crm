@@ -546,6 +546,8 @@ function DraggableDealCard({
       ref={setNodeRef}
       {...listeners}
       {...attributes}
+      // Enlace desde la bandeja (/pipelines?deal=...): scroll y resaltado.
+      data-deal-id={deal.id}
       onClickCapture={(e) => {
         if (!suppressClick.current) return;
         suppressClick.current = false;

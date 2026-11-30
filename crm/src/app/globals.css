@@ -413,6 +413,19 @@ html { scroll-behavior: smooth; }
   .login-root aside .login-chat-demo { margin-top: 0.5rem; margin-bottom: auto; }
 }
 
+/* Tarjeta abierta desde la bandeja (/pipelines?deal=...): resaltado breve */
+@keyframes deal-highlight {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  20%, 70% { box-shadow: 0 0 0 3px var(--primary); }
+}
+.deal-highlight {
+  border-radius: 0.75rem;
+  animation: deal-highlight 2.4s ease-in-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .deal-highlight { animation: none; box-shadow: 0 0 0 3px var(--primary); }
+}
+
 /* Rotulo de etapa en el tablero de embudos: el color de la etapa
    (--stage, inline) aclarado en oscuro para que resalte sobre el fondo,
    y oscurecido en claro para mantener contraste sobre el tinte. */

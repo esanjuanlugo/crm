@@ -398,6 +398,9 @@
       "deals": "딜",
       "noTags": "태그 없음",
       "noDeals": "딜 없음",
+      "showAllDeals": "모두 보기 ({count})",
+      "showLessDeals": "간단히 보기",
+      "openDeal": "파이프라인에서 열기",
       "addNotePlaceholder": "메모 추가..."
     },
     "aiBanner": {

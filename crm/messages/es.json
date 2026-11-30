@@ -398,6 +398,9 @@
       "deals": "Oportunidades",
       "noTags": "No hay etiquetas",
       "noDeals": "No hay oportunidades",
+      "showAllDeals": "Ver todas ({count})",
+      "showLessDeals": "Ver menos",
+      "openDeal": "Abrir en embudos",
       "addNotePlaceholder": "Agregar una nota..."
     },
     "aiBanner": {
