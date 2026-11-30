@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AuthProvider, useAuth } from "@/hooks/use-auth";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Header } from "@/components/layout/header";
 import { AccountAccessAlert } from "@/components/layout/account-access-alert";
 import { PresenceHeartbeat } from "@/components/presence/presence-heartbeat";
 import { CommandPalette } from "@/components/layout/command-palette";
-import { useSidebarCollapsed } from "@/hooks/use-sidebar-collapsed";
+import { useSidebarPinned } from "@/hooks/use-sidebar-pinned";
 
 // Auth-gated dashboard shell. Extracted from the layout so the layout
 // itself can stay a server component and export metadata (noindex) —
@@ -22,11 +22,10 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
   // always visible and this stays at `false` (ignored by the component).
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const closeSidebar = useCallback(() => setSidebarOpen(false), []);
-  // Escritorio: menu colapsado (preferencia guardada, auto en /pipelines
-  // y atajo Ctrl+B / Cmd+B).
-  const pathname = usePathname();
-  const { collapsed: sidebarCollapsed, toggle: toggleSidebarCollapsed } =
-    useSidebarCollapsed(pathname);
+  // Escritorio: menu contraido con despliegue por hover; fijado empuja el
+  // contenido (preferencia guardada, atajo Ctrl+B / Cmd+B).
+  const { pinned: sidebarPinned, togglePinned: toggleSidebarPinned } =
+    useSidebarPinned();
 
   useEffect(() => {
     if (!loading && !user) {
@@ -56,8 +55,8 @@ function DashboardShellInner({ children }: { children: React.ReactNode }) {
       <Sidebar
         open={sidebarOpen}
         onClose={closeSidebar}
-        collapsed={sidebarCollapsed}
-        onToggleCollapsed={toggleSidebarCollapsed}
+        pinned={sidebarPinned}
+        onTogglePinned={toggleSidebarPinned}
       />
       {/* min-w-0: el contenido ocupa el espacio que libera el menu. */}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">

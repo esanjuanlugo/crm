@@ -3,7 +3,6 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import type { LucideIcon } from "lucide-react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 interface SidebarNavItemProps {
@@ -22,8 +21,8 @@ interface SidebarNavItemProps {
 }
 
 /**
- * Fila del menu lateral. Colapsado: solo el icono centrado, la seccion
- * activa resaltada, el indicador sobre el icono y un tooltip con el nombre.
+ * Fila del menu lateral. Contraido: solo el icono centrado, la seccion
+ * activa resaltada y el indicador sobre el icono.
  */
 export function SidebarNavItem({
   href,
@@ -66,16 +65,7 @@ export function SidebarNavItem({
     </Link>
   );
 
-  if (!mini) return <li>{link}</li>;
-
-  return (
-    <li>
-      <Tooltip>
-        <TooltipTrigger render={link} />
-        <TooltipContent side="right" sideOffset={10}>
-          {label}
-        </TooltipContent>
-      </Tooltip>
-    </li>
-  );
+  // Sin tooltips: el menu contraido se despliega al pasar el mouse o con
+  // Tab, asi que el nombre ya se ve (y el tooltip tapaba la pagina).
+  return <li>{link}</li>;
 }
