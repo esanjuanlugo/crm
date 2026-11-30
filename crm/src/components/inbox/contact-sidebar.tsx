@@ -18,18 +18,13 @@ import {
   Pencil,
   X,
 } from "lucide-react";
-import Link from "next/link";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ContactDetailView } from "@/components/contacts/contact-detail-view";
 import { ContactTagPicker } from "@/components/inbox/contact-tag-picker";
 import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
-import {
-  CONTACT_DEALS_PREVIEW,
-  dealHref,
-  sortContactDeals,
-} from "@/lib/inbox/contact-deals";
-import { stageColor } from "@/lib/pipelines/stage-status";
+import { CONTACT_DEALS_PREVIEW } from "@/lib/inbox/contact-deals";
+import { ContactDealsList } from "@/components/contacts/contact-deals-list";
 import { format } from "date-fns";
 import { useTranslations } from "next-intl";
 
@@ -87,8 +82,6 @@ export function ContactSidebar({
   const [detailOpen, setDetailOpen] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
-  // Contacto cuya lista de oportunidades esta expandida ("Ver todas").
-  const [showAllDealsFor, setShowAllDealsFor] = useState<string | null>(null);
 
   const contactId = contact?.id ?? null;
 
@@ -281,13 +274,6 @@ export function ContactSidebar({
   const displayName = contact.name || contact.phone;
   const initials = displayName.charAt(0).toUpperCase();
 
-  // Abiertas (por etapa), luego ganadas y al final perdidas.
-  const sortedDeals = sortContactDeals(deals);
-  const showAllDeals = showAllDealsFor === contact.id;
-  const visibleDeals = showAllDeals
-    ? sortedDeals
-    : sortedDeals.slice(0, CONTACT_DEALS_PREVIEW);
-
   return (
     <div className="flex h-full w-70 flex-col border-l border-border bg-card">
       {/* Scroll vertical propio hasta el final de la pantalla; min-h-0
@@ -408,59 +394,16 @@ export function ContactSidebar({
                 <span className="text-muted-foreground/70">· {deals.length}</span>
               )}
             </div>
-            <div className="mt-2 space-y-2">
-              {deals.length === 0 ? (
-                <p className="px-1 text-xs text-muted-foreground">{tSidebar("noDeals")}</p>
-              ) : (
-                visibleDeals.map((deal) => (
-                  <Link
-                    key={deal.id}
-                    href={dealHref(deal)}
-                    title={tSidebar("openDeal")}
-                    className="block cursor-pointer rounded-lg border border-transparent bg-muted px-3 py-2 transition-colors hover:border-primary/40 hover:bg-muted/70 focus-visible:border-primary focus-visible:outline-none"
-                  >
-                    <p className="text-sm font-medium text-foreground">
-                      {deal.title}
-                    </p>
-                    <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
-                      <span>
-                        {deal.currency ?? "$"}
-                        {deal.value.toLocaleString()}
-                      </span>
-                      {deal.stage && (
-                        // Color real de la etapa, como en el tablero de
-                        // embudos (Ganada/Perdida: colores fijos de sistema).
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-                          style={{
-                            backgroundColor: `color-mix(in srgb, ${stageColor(deal.stage)} 15%, transparent)`,
-                            color: stageColor(deal.stage),
-                          }}
-                        >
-                          <span
-                            className="h-1.5 w-1.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: stageColor(deal.stage) }}
-                          />
-                          {deal.stage.name}
-                        </span>
-                      )}
-                    </div>
-                  </Link>
-                ))
-              )}
-              {sortedDeals.length > CONTACT_DEALS_PREVIEW && (
-                <button
-                  type="button"
-                  onClick={() =>
-                    setShowAllDealsFor(showAllDeals ? null : contact.id)
-                  }
-                  className="w-full rounded-lg px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-muted"
-                >
-                  {showAllDeals
-                    ? tSidebar("showLessDeals")
-                    : tSidebar("showAllDeals", { count: sortedDeals.length })}
-                </button>
-              )}
+            <div className="mt-2">
+              {/* Misma lista que el modal "Detalles del contacto". key: al
+                  cambiar de contacto se contrae "Ver todas". */}
+              <ContactDealsList
+                key={contact.id}
+                deals={deals}
+                emptyText={tSidebar("noDeals")}
+                previewLimit={CONTACT_DEALS_PREVIEW}
+                variant="compact"
+              />
             </div>
           </div>
 

@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { addContactTag, deleteContactTag } from '@/lib/contacts/tag-api';
 import { useAuth } from '@/hooks/use-auth';
-import { formatCurrency } from '@/lib/currency';
 import { toast } from 'sonner';
 import type { Contact, Tag, ContactNote, CustomField, Deal, MessageTemplate } from '@/types';
 import {
@@ -34,14 +33,11 @@ import {
   Plus,
   Trash2,
   Save,
-  DollarSign,
   LayoutTemplate,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { intlLocale } from '@/lib/locale';
-import Link from 'next/link';
-import { dealHref, sortContactDeals } from '@/lib/inbox/contact-deals';
-import { stageColor } from '@/lib/pipelines/stage-status';
+import { ContactDealsList } from '@/components/contacts/contact-deals-list';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -58,7 +54,7 @@ export function ContactDetailView({
 }: ContactDetailViewProps) {
   const t = useTranslations('Contacts.detailView');
   const supabase = createClient();
-  const { accountId, defaultCurrency } = useAuth();
+  const { accountId } = useAuth();
 
   const [contact, setContact] = useState<Contact | null>(null);
   const [loading, setLoading] = useState(false);
@@ -708,53 +704,13 @@ export function ContactDetailView({
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="size-5 animate-spin text-primary" />
                   </div>
-                ) : deals.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">{t('dealsTab.noDeals')}</p>
                 ) : (
-                  <div className="space-y-2">
-                    {/* Abiertas (por etapa), luego ganadas y al final perdidas,
-                        igual que en el panel de la bandeja. */}
-                    {sortContactDeals(deals).map((deal) => (
-                      <Link
-                        key={deal.id}
-                        href={dealHref(deal)}
-                        onClick={() => onOpenChange(false)}
-                        className="block cursor-pointer rounded-lg border border-border bg-muted/50 p-3 transition-colors hover:border-primary/40 hover:bg-muted focus-visible:border-primary focus-visible:outline-none"
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium text-foreground">
-                            {deal.title}
-                          </p>
-                          {deal.stage && (
-                            // Color real de la etapa, como en el tablero
-                            // (Ganada/Perdida: colores fijos de sistema).
-                            <span
-                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-                              style={{
-                                backgroundColor: `color-mix(in srgb, ${stageColor(deal.stage)} 15%, transparent)`,
-                                color: stageColor(deal.stage),
-                              }}
-                            >
-                              <span
-                                className="h-1.5 w-1.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: stageColor(deal.stage) }}
-                              />
-                              {deal.stage.name}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between text-xs text-muted-foreground">
-                          <span className="flex items-center gap-1">
-                            <DollarSign className="size-3" />
-                            {formatCurrency(
-                              deal.value ?? 0,
-                              deal.currency || defaultCurrency,
-                            )}
-                          </span>
-                        </div>
-                      </Link>
-                    ))}
-                  </div>
+                  // Misma lista que el panel de la bandeja (componente compartido).
+                  <ContactDealsList
+                    deals={deals}
+                    emptyText={t('dealsTab.noDeals')}
+                    onNavigate={() => onOpenChange(false)}
+                  />
                 )}
               </TabsContent>
             </Tabs>
