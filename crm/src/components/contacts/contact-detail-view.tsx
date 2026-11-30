@@ -39,6 +39,9 @@ import {
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { intlLocale } from '@/lib/locale';
+import Link from 'next/link';
+import { dealHref, sortContactDeals } from '@/lib/inbox/contact-deals';
+import { stageColor } from '@/lib/pipelines/stage-status';
 
 interface ContactDetailViewProps {
   open: boolean;
@@ -54,7 +57,6 @@ export function ContactDetailView({
   onUpdated,
 }: ContactDetailViewProps) {
   const t = useTranslations('Contacts.detailView');
-  const tCard = useTranslations('Pipelines.card');
   const supabase = createClient();
   const { accountId, defaultCurrency } = useAuth();
 
@@ -453,7 +455,9 @@ export function ContactDetailView({
             {/* Tabs */}
             <Tabs defaultValue="details" className="flex-1 flex flex-col min-h-0">
               {/* Pestanas en una fila; scroll horizontal si no caben. */}
-              <div className="mx-4 mt-3 shrink-0 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {/* Fija arriba (shrink-0, z-10): el contenido de cada pestana hace
+                  scroll por debajo sin quedar tapado. */}
+              <div className="relative z-10 mx-4 mt-3 shrink-0 overflow-x-auto bg-popover pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               <TabsList className="w-max bg-muted/50 border-b border-border">
                 <TabsTrigger
                   value="details"
@@ -484,12 +488,13 @@ export function ContactDetailView({
                   className="data-active:bg-muted data-active:text-primary text-muted-foreground"
                 >
                   {t('tabs.deals')}
+                  {deals.length > 0 && ` (${deals.length})`}
                 </TabsTrigger>
               </TabsList>
               </div>
 
               {/* Details Tab */}
-              <TabsContent value="details" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="details" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3">
                 <div className="space-y-3">
                   {/* Nombre/Telefono y Correo/Empresa en 2 columnas desde sm */}
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -547,7 +552,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Tags Tab */}
-              <TabsContent value="tags" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="tags" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3">
                 <div className="space-y-3">
                   <p className="text-xs text-muted-foreground">
                     {t('tagsTab.clickTagDesc')}
@@ -586,7 +591,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Notes Tab */}
-              <TabsContent value="notes" className="flex-1 flex flex-col min-h-0 px-4 py-3">
+              <TabsContent value="notes" className="flex-1 flex flex-col min-h-0 px-4 pb-4 pt-3">
                 <div className="space-y-2 mb-3">
                   <Textarea
                     value={newNote}
@@ -651,7 +656,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Custom Fields Tab */}
-              <TabsContent value="custom" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="custom" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3">
                 {loadingCustom ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="size-5 animate-spin text-muted-foreground" />
@@ -698,7 +703,7 @@ export function ContactDetailView({
               </TabsContent>
 
               {/* Deals Tab */}
-              <TabsContent value="deals" className="flex-1 overflow-y-auto px-4 py-3">
+              <TabsContent value="deals" className="min-h-0 flex-1 overflow-y-auto px-4 pb-4 pt-3">
                 {loadingDeals ? (
                   <div className="flex items-center justify-center py-8">
                     <Loader2 className="size-5 animate-spin text-primary" />
@@ -707,23 +712,33 @@ export function ContactDetailView({
                   <p className="text-xs text-muted-foreground">{t('dealsTab.noDeals')}</p>
                 ) : (
                   <div className="space-y-2">
-                    {deals.map((deal) => (
-                      <div
+                    {/* Abiertas (por etapa), luego ganadas y al final perdidas,
+                        igual que en el panel de la bandeja. */}
+                    {sortContactDeals(deals).map((deal) => (
+                      <Link
                         key={deal.id}
-                        className="rounded-lg border border-border bg-muted/50 p-3"
+                        href={dealHref(deal)}
+                        onClick={() => onOpenChange(false)}
+                        className="block cursor-pointer rounded-lg border border-border bg-muted/50 p-3 transition-colors hover:border-primary/40 hover:bg-muted focus-visible:border-primary focus-visible:outline-none"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <p className="text-sm font-medium text-foreground">
                             {deal.title}
                           </p>
                           {deal.stage && (
+                            // Color real de la etapa, como en el tablero
+                            // (Ganada/Perdida: colores fijos de sistema).
                             <span
-                              className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                              className="inline-flex shrink-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
                               style={{
-                                backgroundColor: `${deal.stage.color}20`,
-                                color: deal.stage.color,
+                                backgroundColor: `color-mix(in srgb, ${stageColor(deal.stage)} 15%, transparent)`,
+                                color: stageColor(deal.stage),
                               }}
                             >
+                              <span
+                                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: stageColor(deal.stage) }}
+                              />
                               {deal.stage.name}
                             </span>
                           )}
@@ -736,19 +751,8 @@ export function ContactDetailView({
                               deal.currency || defaultCurrency,
                             )}
                           </span>
-                          {deal.status && deal.status !== 'open' && (
-                            <span
-                              className={
-                                deal.status === 'won'
-                                  ? 'text-primary'
-                                  : 'text-red-400'
-                              }
-                            >
-                              {deal.status === 'won' ? tCard('won') : tCard('lost')}
-                            </span>
-                          )}
                         </div>
-                      </div>
+                      </Link>
                     ))}
                   </div>
                 )}
