@@ -32,11 +32,6 @@ import {
   SlidersHorizontal,
   Filter,
   X,
-  LayoutGrid,
-  Table2,
-  Rows3,
-  Rows4,
-  ArrowUpDown,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
@@ -45,6 +40,7 @@ import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager
 import { ContactsColumnsMenu } from '@/components/contacts/contacts-columns-menu';
 import { ContactsTable, sortValueFor } from '@/components/contacts/contacts-table';
 import { ContactsCards } from '@/components/contacts/contacts-cards';
+import { ContactsSortMenu } from '@/components/contacts/contacts-sort-menu';
 import type {
   ContactRow,
   ContactRowActions,
@@ -56,35 +52,29 @@ import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
 import {
   CONTACTS_COLUMNS_STORAGE_KEY,
-  CONTACTS_DENSITY_STORAGE_KEY,
   CONTACTS_PAGE_SIZE_STORAGE_KEY,
   CONTACTS_SORT_STORAGE_KEY,
-  CONTACTS_VIEW_STORAGE_KEY,
   DEFAULT_SORT,
   PAGE_SIZES,
   SERVER_SORT_COLUMNS,
+  LEGACY_CONTACTS_STORAGE_KEYS,
   SORT_PRESETS,
   customColumnId,
   isCustomColumn,
   nextHeaderSort,
   pageRange,
   parseStoredSort,
-  presetForSort,
   rpcSortParams,
-  parseDensity,
   parsePageSize,
   parseStoredColumns,
-  parseView,
   resolveVisibleColumns,
   sortRows,
   summarizeOpenDeals,
-  type ContactsDensity,
   type ContactsSort,
   type ContactsView,
   type SortPresetId,
 } from '@/lib/contacts/contact-list';
 import { intlLocale } from '@/lib/locale';
-import { cn } from '@/lib/utils';
 
 // Preferencias de la vista (por navegador). localStorage puede fallar en
 // navegacion privada: en ese caso se usan los valores por defecto. La
@@ -139,12 +129,6 @@ export default function ContactsPage() {
   const [storedColumns, setStoredColumns] = useState<string[] | null>(() =>
     parseStoredColumns(readStorage(CONTACTS_COLUMNS_STORAGE_KEY))
   );
-  const [view, setView] = useState<ContactsView>(() =>
-    parseView(readStorage(CONTACTS_VIEW_STORAGE_KEY))
-  );
-  const [density, setDensity] = useState<ContactsDensity>(() =>
-    parseDensity(readStorage(CONTACTS_DENSITY_STORAGE_KEY))
-  );
   const [pageSize, setPageSize] = useState<number>(() =>
     parsePageSize(readStorage(CONTACTS_PAGE_SIZE_STORAGE_KEY))
   );
@@ -157,7 +141,17 @@ export default function ContactsPage() {
   const listRpcAvailable = useRef(true);
   // En celular la tabla cambia sola a tarjetas.
   const isWide = useMediaQuery('(min-width: 768px)');
-  const effectiveView: ContactsView = isWide ? view : 'cards';
+  // Escritorio y tablet: siempre tabla (densidad compacta).
+  const effectiveView: ContactsView = isWide ? 'table' : 'cards';
+
+  // Borra las preferencias de vista y densidad que ya no existen.
+  useEffect(() => {
+    try {
+      LEGACY_CONTACTS_STORAGE_KEYS.forEach((k) => window.localStorage.removeItem(k));
+    } catch {
+      // Sin localStorage no hay nada que borrar.
+    }
+  }, []);
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -423,16 +417,6 @@ export default function ContactsPage() {
     }
   }
 
-  function changeView(next: ContactsView) {
-    setView(next);
-    writeStorage(CONTACTS_VIEW_STORAGE_KEY, next);
-  }
-
-  function changeDensity(next: ContactsDensity) {
-    setDensity(next);
-    writeStorage(CONTACTS_DENSITY_STORAGE_KEY, next);
-  }
-
   function changePageSize(next: number) {
     setPageSize(next);
     setPage(0);
@@ -457,7 +441,6 @@ export default function ContactsPage() {
     if (preset) applySort({ ...preset.sort });
   }
 
-  const currentPreset = presetForSort(sort);
   const sortColumnLabel = isCustomColumn(sort.key)
     ? customFields.find((f) => customColumnId(f.id) === sort.key)?.field_name ?? ''
     : t(`tableColumns.${sort.key === 'dealsValue' ? 'deals' : sort.key}`);
@@ -624,13 +607,6 @@ export default function ContactsPage() {
 
   const placeholder = loading ? loadingState : contacts.length === 0 ? emptyState : undefined;
 
-  const segBtn = (active: boolean) =>
-    cn(
-      'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
-      active
-        ? 'bg-card text-foreground shadow-sm'
-        : 'text-muted-foreground hover:text-foreground'
-    );
 
   return (
     <div className="space-y-6">
@@ -762,89 +738,13 @@ export default function ContactsPage() {
               onReset={resetColumns}
             />
 
-            {/* Ordenar por: tambien sirve en tarjetas y se sincroniza con
-                los encabezados de la tabla. */}
-            <label className="relative inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-card pl-3 pr-2 text-sm text-muted-foreground focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
-              <ArrowUpDown className="size-4 shrink-0" />
-              <span className="hidden whitespace-nowrap lg:inline">{t('sortByLabel')}</span>
-              <select
-                value={currentPreset ?? 'custom'}
-                onChange={(e) => handleSortPreset(e.target.value as SortPresetId)}
-                aria-label={t('sortByLabel')}
-                className="h-full cursor-pointer bg-transparent pr-1 text-sm font-medium text-foreground outline-none"
-              >
-                {SORT_PRESETS.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {t(`sortPresets.${p.id}`)}
-                  </option>
-                ))}
-                {/* Orden elegido desde un encabezado que no es una opcion. */}
-                {!currentPreset && (
-                  <option value="custom" disabled>
-                    {t(sort.dir === 'asc' ? 'sortCustomAsc' : 'sortCustomDesc', {
-                      column: sortColumnLabel,
-                    })}
-                  </option>
-                )}
-              </select>
-            </label>
-          </div>
-
-          {/* Densidad (solo tabla) y Tabla | Tarjetas. En celular siempre
-              son tarjetas, asi que no se muestran. */}
-          <div className="hidden items-center gap-2 md:ml-auto md:flex">
-            {effectiveView === 'table' && (
-              <div
-                role="group"
-                aria-label={t('densityLabel')}
-                className="flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
-              >
-                <button
-                  type="button"
-                  aria-pressed={density === 'comfortable'}
-                  onClick={() => changeDensity('comfortable')}
-                  className={segBtn(density === 'comfortable')}
-                  title={t('densityComfortable')}
-                >
-                  <Rows3 className="size-3.5" />
-                  <span className="hidden lg:inline">{t('densityComfortable')}</span>
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={density === 'compact'}
-                  onClick={() => changeDensity('compact')}
-                  className={segBtn(density === 'compact')}
-                  title={t('densityCompact')}
-                >
-                  <Rows4 className="size-3.5" />
-                  <span className="hidden lg:inline">{t('densityCompact')}</span>
-                </button>
-              </div>
-            )}
-            <div
-              role="group"
-              aria-label={t('viewLabel')}
-              className="flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
-            >
-              <button
-                type="button"
-                aria-pressed={view === 'table'}
-                onClick={() => changeView('table')}
-                className={segBtn(view === 'table')}
-              >
-                <Table2 className="size-3.5" />
-                {t('viewTable')}
-              </button>
-              <button
-                type="button"
-                aria-pressed={view === 'cards'}
-                onClick={() => changeView('cards')}
-                className={segBtn(view === 'cards')}
-              >
-                <LayoutGrid className="size-3.5" />
-                {t('viewCards')}
-              </button>
-            </div>
+            {/* Ordenar por: tambien sirve en tarjetas (celular) y se
+                sincroniza con los encabezados de la tabla. */}
+            <ContactsSortMenu
+              sort={sort}
+              columnLabel={sortColumnLabel}
+              onSelect={handleSortPreset}
+            />
           </div>
         </div>
 
@@ -920,7 +820,7 @@ export default function ContactsPage() {
           columns={visibleColumns}
           fieldsById={fieldsById}
           currency={defaultCurrency}
-          density={density}
+          density="compact"
           sort={sort}
           onSort={handleSort}
           showCompanyUnderName={!visibleColumns.includes('company')}

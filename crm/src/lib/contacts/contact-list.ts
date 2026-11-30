@@ -31,9 +31,16 @@ export const DEFAULT_FIXED_VISIBLE: FixedColumn[] = [
 export const DEFAULT_CUSTOM_VISIBLE = 3;
 
 export const CONTACTS_COLUMNS_STORAGE_KEY = 'wacrm:contacts-columns';
-export const CONTACTS_VIEW_STORAGE_KEY = 'wacrm:contacts-view';
-export const CONTACTS_DENSITY_STORAGE_KEY = 'wacrm:contacts-density';
 export const CONTACTS_PAGE_SIZE_STORAGE_KEY = 'wacrm:contacts-page-size';
+
+/**
+ * Preferencias que ya no existen (vista Tabla/Tarjetas y densidad): la
+ * tabla es fija y compacta. Se borran de localStorage al abrir la pagina.
+ */
+export const LEGACY_CONTACTS_STORAGE_KEYS = [
+  'wacrm:contacts-view',
+  'wacrm:contacts-density',
+] as const;
 
 export const PAGE_SIZES = [25, 50, 100] as const;
 
@@ -89,14 +96,6 @@ export function parseStoredColumns(raw: string | null): string[] | null {
     // JSON invalido: se usan los valores por defecto.
   }
   return null;
-}
-
-export function parseView(raw: string | null): ContactsView {
-  return raw === 'cards' ? 'cards' : 'table';
-}
-
-export function parseDensity(raw: string | null): ContactsDensity {
-  return raw === 'compact' ? 'compact' : 'comfortable';
 }
 
 export function parsePageSize(raw: string | null): number {

@@ -11,10 +11,8 @@ import {
   formatCustomValue,
   formatMexicanPhone,
   pageRange,
-  parseDensity,
   parsePageSize,
   parseStoredColumns,
-  parseView,
   relativeTimeLabel,
   resolveVisibleColumns,
   sortRows,
@@ -50,10 +48,6 @@ describe('preferencias guardadas', () => {
     expect(parseStoredColumns('{oops')).toBeNull();
     expect(parseStoredColumns('[1,2]')).toBeNull();
     expect(parseStoredColumns('["phone"]')).toEqual(['phone']);
-    expect(parseView('cards')).toBe('cards');
-    expect(parseView('otra')).toBe('table');
-    expect(parseDensity('compact')).toBe('compact');
-    expect(parseDensity(null)).toBe('comfortable');
     expect(parsePageSize('50')).toBe(50);
     expect(parsePageSize('7')).toBe(25);
   });
