@@ -12,7 +12,7 @@ import {
 } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
-import { DEFAULT_CURRENCY } from "@/lib/currency";
+import { DEFAULT_CURRENCY, resolveCurrency } from "@/lib/currency";
 import {
   canEditSettings as canEditSettingsFor,
   canManageMembers as canManageMembersFor,
@@ -253,7 +253,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             accountRow = {
               id: account.id,
               name: account.name,
-              default_currency: account.default_currency ?? DEFAULT_CURRENCY,
+              // Selector de moneda apagado (feature flag): siempre MXN.
+              default_currency: resolveCurrency(account.default_currency),
             };
           }
         }
@@ -435,7 +436,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         refreshProfile,
         account,
-        defaultCurrency: account?.default_currency ?? DEFAULT_CURRENCY,
+        defaultCurrency: resolveCurrency(account?.default_currency),
         accountStatus,
         accountStatusDetail: statusDetail,
         ...derived,
@@ -467,7 +468,7 @@ export function useAuth(): AuthContextValue {
       },
       refreshProfile: async () => {},
       account: null,
-      defaultCurrency: DEFAULT_CURRENCY,
+      defaultCurrency: resolveCurrency(DEFAULT_CURRENCY),
       // Outside the provider there is nothing to resolve yet — 'loading'
       // keeps the access alert from firing on, say, the login page.
       accountStatus: "loading",

@@ -15,6 +15,9 @@ export default defineConfig({
       ENCRYPTION_KEY:
         "0000000000000000000000000000000000000000000000000000000000000000",
       META_APP_SECRET: "test-meta-app-secret",
+      // Las pruebas de formato cubren la multimoneda completa; el modo
+      // solo-MXN se prueba pasando el flag a resolveCurrency.
+      NEXT_PUBLIC_ENABLE_CURRENCY_SELECTOR: "true",
     },
     clearMocks: true,
   },

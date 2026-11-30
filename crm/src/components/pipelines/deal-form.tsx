@@ -4,7 +4,8 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
-import { CURRENCIES } from "@/lib/currency";
+import { CURRENCIES, resolveCurrency } from "@/lib/currency";
+import { CURRENCY_SELECTOR_ENABLED } from "@/lib/features";
 import type {
   Contact,
   Conversation,
@@ -180,7 +181,9 @@ export function DealForm({
     const payload = {
       title: title.trim(),
       value: parseFloat(value) || 0,
-      currency,
+      // Selector de moneda apagado: las nuevas se crean en MXN; al editar
+      // se conserva la moneda guardada.
+      currency: CURRENCY_SELECTOR_ENABLED || deal ? currency : resolveCurrency(currency),
       contact_id: contactId,
       pipeline_id: pipelineId,
       stage_id: stageId,
@@ -355,7 +358,12 @@ export function DealForm({
             </div>
 
             {/* Valor y moneda */}
-            <div className="grid grid-cols-[1fr_7rem] gap-3 sm:col-span-2">
+            <div
+              className={cn(
+                "grid gap-3 sm:col-span-2",
+                CURRENCY_SELECTOR_ENABLED && "grid-cols-[1fr_7rem]",
+              )}
+            >
               <div className="grid gap-2">
                 <Label className={labelClass}>{t("value")}</Label>
                 <div className="relative">
@@ -369,20 +377,22 @@ export function DealForm({
                   />
                 </div>
               </div>
-              <div className="grid gap-2">
-                <Label className={labelClass}>{t("currency")}</Label>
-                <select
-                  value={currency}
-                  onChange={(e) => setCurrency(e.target.value)}
-                  className={selectClass}
-                >
-                  {CURRENCIES.map((c) => (
-                    <option key={c.code} value={c.code}>
-                      {c.code}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {CURRENCY_SELECTOR_ENABLED && (
+                <div className="grid gap-2">
+                  <Label className={labelClass}>{t("currency")}</Label>
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className={selectClass}
+                  >
+                    {CURRENCIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.code}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
             </div>
 
             {/* Notas */}

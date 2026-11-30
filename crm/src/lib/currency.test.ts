@@ -4,7 +4,24 @@ import {
   DEFAULT_CURRENCY,
   formatCurrency,
   formatCurrencyShort,
+  resolveCurrency,
 } from "./currency";
+
+describe("resolveCurrency (feature flag del selector de moneda)", () => {
+  it("con el selector apagado siempre es MXN", () => {
+    expect(resolveCurrency("USD", false)).toBe("MXN");
+    expect(resolveCurrency("EUR", false)).toBe("MXN");
+    expect(resolveCurrency(null, false)).toBe("MXN");
+    expect(resolveCurrency(undefined, false)).toBe("MXN");
+  });
+
+  it("con el selector encendido respeta la moneda guardada", () => {
+    expect(resolveCurrency("EUR", true)).toBe("EUR");
+    expect(resolveCurrency(" COP ", true)).toBe("COP");
+    expect(resolveCurrency(null, true)).toBe(DEFAULT_CURRENCY);
+    expect(resolveCurrency("", true)).toBe(DEFAULT_CURRENCY);
+  });
+});
 
 // formatCurrency formats with the runtime's default locale
 // (Intl.NumberFormat(undefined, …)): en-US prints "$1,234", es prints

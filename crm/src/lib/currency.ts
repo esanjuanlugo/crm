@@ -10,10 +10,24 @@
  * nothing is known.
  */
 
+import { CURRENCY_SELECTOR_ENABLED, FIXED_CURRENCY } from "./features";
 import { intlLocale } from "./locale";
 
 /** App-wide fallback when no account/deal currency is available. */
 export const DEFAULT_CURRENCY = "USD";
+
+/**
+ * Moneda efectiva. Con el selector apagado (feature flag) siempre es
+ * MXN, sin importar lo guardado en la cuenta o en la oportunidad. Con el
+ * selector encendido, la moneda dada (o DEFAULT_CURRENCY si no hay).
+ */
+export function resolveCurrency(
+  currency: string | null | undefined,
+  selectorEnabled: boolean = CURRENCY_SELECTOR_ENABLED,
+): string {
+  if (!selectorEnabled) return FIXED_CURRENCY;
+  return (currency || DEFAULT_CURRENCY).trim();
+}
 
 export interface CurrencyOption {
   /** ISO-4217 code, e.g. "USD". Stored verbatim in the DB. */
@@ -64,7 +78,7 @@ export function formatCurrency(
   value: number,
   currency: string = DEFAULT_CURRENCY,
 ): string {
-  const code = (currency || DEFAULT_CURRENCY).trim();
+  const code = resolveCurrency(currency);
   const amount = Number(value) || 0;
   try {
     return new Intl.NumberFormat(intlLocale(), {
@@ -91,7 +105,7 @@ export function formatCurrencyShort(
   value: number,
   currency: string = DEFAULT_CURRENCY,
 ): string {
-  const code = currency || DEFAULT_CURRENCY;
+  const code = resolveCurrency(currency);
   const symbol = CURRENCIES.find((c) => c.code === code)?.symbol ?? `${code} `;
   return `${symbol}${formatCompactNumber(value)}`;
 }

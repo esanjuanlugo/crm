@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { AppearanceMenu } from "@/components/layout/appearance-menu";
 import { CurrencyMenu } from "@/components/layout/currency-menu";
+import { CURRENCY_SELECTOR_ENABLED } from "@/lib/features";
 import { NotificationBell } from "@/components/layout/notification-bell";
 
 const pageTitles: Record<string, string> = {
@@ -112,7 +113,10 @@ export function Header({ onOpenSidebar }: HeaderProps) {
 
         <div className="flex items-center gap-0.5 rounded-xl border border-border bg-muted/40 p-0.5">
           <NotificationBell />
-          <CurrencyMenu className="h-9 rounded-lg" />
+          {/* Solo con multimoneda activa (feature flag); hoy todo es MXN. */}
+          {CURRENCY_SELECTOR_ENABLED && (
+            <CurrencyMenu className="h-9 rounded-lg" />
+          )}
           <AppearanceMenu className="h-9 w-9 rounded-lg" />
         </div>
 

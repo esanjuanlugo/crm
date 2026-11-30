@@ -47,4 +47,6 @@ CI (`.github/workflows/ci.yml`) runs lint → typecheck → test → build with 
 
 **i18n.** `next-intl`; locale chosen by `NEXT_PUBLIC_APP_LOCALE`, dictionaries in `messages/{en,es,ko}.json`. `en.json` is the source of truth and there is no per-key fallback — any new key must be added to **all** locale files (`src/i18n/messages.test.ts` enforces parity, `icu-safety.test.ts` checks ICU syntax). Use `useTranslations` rather than hard-coded strings.
 
+**Currency (Mexico-only).** The currency picker is behind `NEXT_PUBLIC_ENABLE_CURRENCY_SELECTOR` (default `false`, read in `src/lib/features.ts`). While it is off, everything resolves to MXN through `resolveCurrency()` in `src/lib/currency.ts`. Don't delete the multi-currency code. How to re-enable it: `docs/currency.md`.
+
 **MCP server.** `mcp-server/` is a separate npm package that wraps the public API for AI assistants (`docs/mcp.md`).
