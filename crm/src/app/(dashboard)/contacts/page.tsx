@@ -1,27 +1,12 @@
 'use client';
 
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { createClient } from '@/lib/supabase/client';
 import { toast } from 'sonner';
-import type { Contact, Tag, ContactTag } from '@/types';
+import type { Contact, Tag, ContactTag, CustomField } from '@/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
 import {
   Dialog,
   DialogContent,
@@ -39,8 +24,6 @@ import {
   Search,
   Plus,
   Upload,
-  MoreHorizontal,
-  Pencil,
   Trash2,
   Loader2,
   Users,
@@ -49,34 +32,115 @@ import {
   SlidersHorizontal,
   Filter,
   X,
+  LayoutGrid,
+  Table2,
+  Rows3,
+  Rows4,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
+import { ContactsColumnsMenu } from '@/components/contacts/contacts-columns-menu';
+import {
+  ContactsTable,
+  sortValueFor,
+  type ContactsSort,
+} from '@/components/contacts/contacts-table';
+import { ContactsCards } from '@/components/contacts/contacts-cards';
+import type {
+  ContactRow,
+  ContactRowActions,
+} from '@/components/contacts/contact-list-parts';
 import { useCan } from '@/hooks/use-can';
+import { useAuth } from '@/hooks/use-auth';
+import { useMediaQuery } from '@/hooks/use-media-query';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useTranslations } from 'next-intl';
+import {
+  CONTACTS_COLUMNS_STORAGE_KEY,
+  CONTACTS_DENSITY_STORAGE_KEY,
+  CONTACTS_PAGE_SIZE_STORAGE_KEY,
+  CONTACTS_VIEW_STORAGE_KEY,
+  PAGE_SIZES,
+  SERVER_SORT_COLUMNS,
+  pageRange,
+  parseDensity,
+  parsePageSize,
+  parseStoredColumns,
+  parseView,
+  resolveVisibleColumns,
+  sortRows,
+  summarizeOpenDeals,
+  type ContactsDensity,
+  type ContactsView,
+} from '@/lib/contacts/contact-list';
+import { intlLocale } from '@/lib/locale';
+import { cn } from '@/lib/utils';
 
-const PAGE_SIZE = 25;
-
-interface ContactWithTags extends Contact {
-  tags?: Tag[];
+// Preferencias de la vista (por navegador). localStorage puede fallar en
+// navegacion privada: en ese caso se usan los valores por defecto. La
+// pagina solo se pinta en el cliente (el shell espera la sesion), asi que
+// leerlo en el estado inicial no causa desajuste de hidratacion.
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
 }
+
+function writeStorage(key: string, value: string) {
+  try {
+    window.localStorage.setItem(key, value);
+  } catch {
+    // La preferencia se guarda solo si se puede.
+  }
+}
+
+const DEFAULT_SORT: ContactsSort = { key: 'createdAt', dir: 'desc' };
+
+type DealRow = {
+  contact_id: string | null;
+  value: number;
+  status: 'open' | 'won' | 'lost' | null;
+  stage: { color: string | null; kind: 'open' | 'won' | 'lost' | null; position: number | null } | null;
+};
 
 export default function ContactsPage() {
   const t = useTranslations('Contacts.page');
   const supabase = createClient();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
+  const { defaultCurrency } = useAuth();
+  const locale = intlLocale();
 
-  const [contacts, setContacts] = useState<ContactWithTags[]>([]);
+  const [contacts, setContacts] = useState<ContactRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(0);
   const [totalCount, setTotalCount] = useState(0);
   // Tag filter — contacts shown must have ANY of these tags (OR).
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([]);
+
+  // Vista: columnas, tabla/tarjetas, densidad, orden y tamano de pagina.
+  const [customFields, setCustomFields] = useState<CustomField[]>([]);
+  const [storedColumns, setStoredColumns] = useState<string[] | null>(() =>
+    parseStoredColumns(readStorage(CONTACTS_COLUMNS_STORAGE_KEY))
+  );
+  const [view, setView] = useState<ContactsView>(() =>
+    parseView(readStorage(CONTACTS_VIEW_STORAGE_KEY))
+  );
+  const [density, setDensity] = useState<ContactsDensity>(() =>
+    parseDensity(readStorage(CONTACTS_DENSITY_STORAGE_KEY))
+  );
+  const [pageSize, setPageSize] = useState<number>(() =>
+    parsePageSize(readStorage(CONTACTS_PAGE_SIZE_STORAGE_KEY))
+  );
+  const [sort, setSort] = useState<ContactsSort>(DEFAULT_SORT);
+  // En celular la tabla cambia sola a tarjetas.
+  const isWide = useMediaQuery('(min-width: 768px)');
+  const effectiveView: ContactsView = isWide ? view : 'cards';
 
   // Modals
   const [formOpen, setFormOpen] = useState(false);
@@ -118,6 +182,21 @@ export default function ContactsPage() {
     }
   }, [supabase]);
 
+  // Mismo orden que el gestor de "Campos personalizados".
+  const fetchCustomFields = useCallback(async () => {
+    const { data } = await supabase
+      .from('custom_fields')
+      .select('*')
+      .order('field_name');
+    setCustomFields((data as CustomField[] | null) ?? []);
+  }, [supabase]);
+
+  // Orden en el servidor para columnas propias de la tabla contacts (sin
+  // filtro de etiquetas); el resto se ordena dentro de la pagina.
+  const serverSortColumn =
+    selectedTagIds.length === 0 ? SERVER_SORT_COLUMNS[sort.key] : undefined;
+  const serverSortKey = serverSortColumn ? `${serverSortColumn}:${sort.dir}` : null;
+
   const fetchContacts = useCallback(async () => {
     const seq = ++fetchSeq.current;
     setLoading(true);
@@ -126,8 +205,8 @@ export default function ContactsPage() {
     // act on rows the user can no longer see.
     setSelected(new Set());
 
-    const from = page * PAGE_SIZE;
-    const to = from + PAGE_SIZE - 1;
+    const from = page * pageSize;
+    const to = from + pageSize - 1;
     const term = search.trim();
 
     let contactRows: Contact[];
@@ -141,7 +220,7 @@ export default function ContactsPage() {
       const { data, error } = await supabase.rpc('filter_contacts_by_tags', {
         p_tag_ids: selectedTagIds,
         p_search: term || null,
-        p_limit: PAGE_SIZE,
+        p_limit: pageSize,
         p_offset: from,
       });
       if (seq !== fetchSeq.current) return; // superseded by a newer fetch
@@ -154,11 +233,15 @@ export default function ContactsPage() {
       contactRows = rows.map((r) => r.contact);
       count = rows.length > 0 ? Number(rows[0].total_count) : 0;
     } else {
+      const [orderColumn, orderDir] = (serverSortKey ?? 'created_at:desc').split(':');
       let query = supabase
         .from('contacts')
         .select('*', { count: 'exact' })
-        .order('created_at', { ascending: false })
-        .range(from, to);
+        .order(orderColumn, { ascending: orderDir === 'asc', nullsFirst: false });
+      if (orderColumn !== 'created_at') {
+        query = query.order('created_at', { ascending: false });
+      }
+      query = query.range(from, to);
 
       if (term) {
         const like = `%${term}%`;
@@ -184,44 +267,134 @@ export default function ContactsPage() {
       return;
     }
 
-    // Fetch tags for these contacts
+    // Datos de la pagina: etiquetas, campos personalizados, oportunidades
+    // y conversaciones (ultima actividad y "Abrir chat").
     const contactIds = contactRows.map((c) => c.id);
-    const { data: contactTags } = await supabase
-      .from('contact_tags')
-      .select('contact_id, tag_id')
-      .in('contact_id', contactIds);
+    const [tagsRes, valuesRes, dealsRes, convRes] = await Promise.all([
+      supabase.from('contact_tags').select('contact_id, tag_id').in('contact_id', contactIds),
+      supabase
+        .from('contact_custom_values')
+        .select('contact_id, custom_field_id, value')
+        .in('contact_id', contactIds),
+      supabase
+        .from('deals')
+        .select('contact_id, value, status, stage:pipeline_stages(color, kind, position)')
+        .in('contact_id', contactIds),
+      supabase
+        .from('conversations')
+        .select('id, contact_id, last_message_at')
+        .in('contact_id', contactIds)
+        .order('last_message_at', { ascending: false, nullsFirst: false }),
+    ]);
     if (seq !== fetchSeq.current) return; // superseded by a newer fetch
 
     const tagsByContact: Record<string, string[]> = {};
-    contactTags?.forEach((ct) => {
-      if (!tagsByContact[ct.contact_id]) tagsByContact[ct.contact_id] = [];
-      tagsByContact[ct.contact_id].push(ct.tag_id);
+    tagsRes.data?.forEach((ct) => {
+      (tagsByContact[ct.contact_id] ??= []).push(ct.tag_id);
     });
 
-    const enriched: ContactWithTags[] = contactRows.map((c) => ({
+    const valuesByContact: Record<string, Record<string, string>> = {};
+    valuesRes.data?.forEach((v) => {
+      (valuesByContact[v.contact_id] ??= {})[v.custom_field_id] = v.value ?? '';
+    });
+
+    const dealsByContact: Record<string, DealRow[]> = {};
+    ((dealsRes.data ?? []) as unknown as DealRow[]).forEach((d) => {
+      if (d.contact_id) (dealsByContact[d.contact_id] ??= []).push(d);
+    });
+
+    // Ya vienen ordenadas: la primera de cada contacto es la mas reciente.
+    const convByContact: Record<string, { id: string; last_message_at: string | null }> = {};
+    convRes.data?.forEach((c) => {
+      if (!convByContact[c.contact_id]) convByContact[c.contact_id] = c;
+    });
+
+    const enriched: ContactRow[] = contactRows.map((c) => ({
       ...c,
-      tags: (tagsByContact[c.id] ?? [])
-        .map((tid) => tagsMap[tid])
-        .filter(Boolean),
+      tags: (tagsByContact[c.id] ?? []).map((tid) => tagsMap[tid]).filter(Boolean),
+      customValues: valuesByContact[c.id] ?? {},
+      deals: summarizeOpenDeals(dealsByContact[c.id] ?? []),
+      lastActivityAt: convByContact[c.id]?.last_message_at ?? null,
+      conversationId: convByContact[c.id]?.id ?? null,
     }));
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, search, selectedTagIds, tagsMap, t]);
+  }, [supabase, page, pageSize, search, selectedTagIds, tagsMap, serverSortKey, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
   // synchronously in the effect body, so the cascade the lint rule
   // warns about doesn't apply here.
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchTags();
-  }, [fetchTags]);
+    fetchCustomFields();
+  }, [fetchTags, fetchCustomFields]);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContacts();
   }, [fetchContacts]);
+
+  const fieldsById = useMemo(() => {
+    const map: Record<string, CustomField> = {};
+    customFields.forEach((f) => (map[f.id] = f));
+    return map;
+  }, [customFields]);
+
+  const visibleColumns = useMemo(
+    () => resolveVisibleColumns(storedColumns, customFields),
+    [storedColumns, customFields]
+  );
+
+  function toggleColumn(id: string) {
+    const set = new Set(visibleColumns);
+    if (set.has(id)) set.delete(id);
+    else set.add(id);
+    const next = [...set];
+    setStoredColumns(next);
+    writeStorage(CONTACTS_COLUMNS_STORAGE_KEY, JSON.stringify(next));
+  }
+
+  function resetColumns() {
+    setStoredColumns(null);
+    try {
+      window.localStorage.removeItem(CONTACTS_COLUMNS_STORAGE_KEY);
+    } catch {
+      // Sin localStorage no hay nada que borrar.
+    }
+  }
+
+  function changeView(next: ContactsView) {
+    setView(next);
+    writeStorage(CONTACTS_VIEW_STORAGE_KEY, next);
+  }
+
+  function changeDensity(next: ContactsDensity) {
+    setDensity(next);
+    writeStorage(CONTACTS_DENSITY_STORAGE_KEY, next);
+  }
+
+  function changePageSize(next: number) {
+    setPageSize(next);
+    setPage(0);
+    writeStorage(CONTACTS_PAGE_SIZE_STORAGE_KEY, String(next));
+  }
+
+  // Clic en un encabezado: asc -> desc -> orden por defecto.
+  function handleSort(key: string) {
+    setSort((prev) => {
+      if (prev.key !== key) return { key, dir: 'asc' };
+      if (prev.dir === 'asc') return { key, dir: 'desc' };
+      return DEFAULT_SORT;
+    });
+    if (SERVER_SORT_COLUMNS[key]) setPage(0);
+  }
+
+  // Lo que el servidor no ordeno se ordena dentro de la pagina.
+  const rows = useMemo(() => {
+    if (serverSortColumn) return contacts;
+    return sortRows(contacts, (r) => sortValueFor(r, sort.key, fieldsById), sort.dir, locale);
+  }, [contacts, serverSortColumn, sort, fieldsById, locale]);
 
   function openAddForm() {
     setEditContact(null);
@@ -248,6 +421,13 @@ export default function ContactsPage() {
     setDeleteTarget(contact);
     setDeleteConfirmOpen(true);
   }
+
+  const rowActions: ContactRowActions = {
+    canEdit,
+    onOpen: (c) => openDetail(c.id),
+    onEdit: (c) => void openEditForm(c),
+    onDelete: (c) => confirmDelete(c),
+  };
 
   async function handleDelete() {
     if (!deleteTarget) return;
@@ -314,9 +494,10 @@ export default function ContactsPage() {
     setBulkDeleteOpen(false);
   }
 
-  const totalPages = Math.ceil(totalCount / PAGE_SIZE);
+  const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const hasNext = page < totalPages - 1;
   const hasPrev = page > 0;
+  const range = pageRange(page, pageSize, totalCount);
 
   // Tag filter helpers. Every change resets to page 0 — the result set
   // shrinks/grows so page N may no longer be valid (mirrors the search box).
@@ -338,6 +519,45 @@ export default function ContactsPage() {
     setSelectedTagIds([]);
     setPage(0);
   }
+
+  const loadingState = (
+    <div className="flex flex-col items-center gap-2">
+      <Loader2 className="size-6 animate-spin text-primary" />
+      <p className="text-sm text-muted-foreground">{t('loading')}</p>
+    </div>
+  );
+
+  const emptyState = (
+    <div className="flex flex-col items-center gap-2">
+      <Users className="size-8 text-muted-foreground" />
+      <p className="text-sm text-muted-foreground">
+        {hasActiveFilters ? t('noContactsMatch') : t('noContactsYet')}
+      </p>
+      {!hasActiveFilters && (
+        <GatedButton
+          canAct={canEdit}
+          gateReason="add or import contacts"
+          variant="outline"
+          size="sm"
+          onClick={openAddForm}
+          className="mt-2 border-border text-muted-foreground hover:bg-muted"
+        >
+          <Plus className="size-3.5" />
+          {t('addFirstContact')}
+        </GatedButton>
+      )}
+    </div>
+  );
+
+  const placeholder = loading ? loadingState : contacts.length === 0 ? emptyState : undefined;
+
+  const segBtn = (active: boolean) =>
+    cn(
+      'inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors',
+      active
+        ? 'bg-card text-foreground shadow-sm'
+        : 'text-muted-foreground hover:text-foreground'
+    );
 
   return (
     <div className="space-y-6">
@@ -382,9 +602,9 @@ export default function ContactsPage() {
         </div>
       </div>
 
-      {/* Search + tag filter */}
+      {/* Search + tag filter + columnas | densidad + vista */}
       <div className="space-y-2">
-        <div className="flex flex-col sm:flex-row gap-2">
+        <div className="flex flex-col gap-2 md:flex-row md:flex-wrap md:items-center">
           <div className="relative w-full max-w-sm">
             <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
             <Input
@@ -400,66 +620,132 @@ export default function ContactsPage() {
             />
           </div>
 
-          <Popover>
-            <PopoverTrigger
-              render={
-                <Button
-                  variant="outline"
-                  className="border-border text-muted-foreground hover:bg-muted shrink-0"
-                />
-              }
-            >
-              <Filter className="size-4" />
-              {t('filterByTags')}
-              {selectedTagIds.length > 0 && (
-                <span className="ml-1 inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
-                  {selectedTagIds.length}
-                </span>
-              )}
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-64 p-0">
-              <div className="flex items-center justify-between px-3 py-2 border-b border-border">
-                <span className="text-sm font-medium text-popover-foreground">
-                  {t('filterByTags')}
-                </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    className="border-border text-muted-foreground hover:bg-muted shrink-0"
+                  />
+                }
+              >
+                <Filter className="size-4" />
+                {t('filterByTags')}
                 {selectedTagIds.length > 0 && (
-                  <button
-                    onClick={clearTagFilters}
-                    className="text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    {t('clearAll')}
-                  </button>
+                  <span className="ml-1 inline-flex items-center justify-center rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+                    {selectedTagIds.length}
+                  </span>
                 )}
-              </div>
-              {allTags.length === 0 ? (
-                <p className="px-3 py-4 text-sm text-muted-foreground text-center">
-                  {t('noTagsYet')}
-                </p>
-              ) : (
-                <div className="max-h-64 overflow-y-auto py-1">
-                  {allTags.map((tag) => (
-                    <label
-                      key={tag.id}
-                      className="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer hover:bg-muted/50"
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-64 p-0">
+                <div className="flex items-center justify-between px-3 py-2 border-b border-border">
+                  <span className="text-sm font-medium text-popover-foreground">
+                    {t('filterByTags')}
+                  </span>
+                  {selectedTagIds.length > 0 && (
+                    <button
+                      onClick={clearTagFilters}
+                      className="text-xs text-muted-foreground hover:text-foreground"
                     >
-                      <Checkbox
-                        checked={selectedTagIds.includes(tag.id)}
-                        onCheckedChange={() => toggleTagFilter(tag.id)}
-                        aria-label={`Filter by ${tag.name}`}
-                      />
-                      <span
-                        className="size-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: tag.color }}
-                      />
-                      <span className="text-sm text-popover-foreground truncate">
-                        {tag.name}
-                      </span>
-                    </label>
-                  ))}
+                      {t('clearAll')}
+                    </button>
+                  )}
                 </div>
-              )}
-            </PopoverContent>
-          </Popover>
+                {allTags.length === 0 ? (
+                  <p className="px-3 py-4 text-sm text-muted-foreground text-center">
+                    {t('noTagsYet')}
+                  </p>
+                ) : (
+                  <div className="max-h-64 overflow-y-auto py-1">
+                    {allTags.map((tag) => (
+                      <label
+                        key={tag.id}
+                        className="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer hover:bg-muted/50"
+                      >
+                        <Checkbox
+                          checked={selectedTagIds.includes(tag.id)}
+                          onCheckedChange={() => toggleTagFilter(tag.id)}
+                          aria-label={`Filter by ${tag.name}`}
+                        />
+                        <span
+                          className="size-2.5 shrink-0 rounded-full"
+                          style={{ backgroundColor: tag.color }}
+                        />
+                        <span className="text-sm text-popover-foreground truncate">
+                          {tag.name}
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </PopoverContent>
+            </Popover>
+
+            <ContactsColumnsMenu
+              visible={visibleColumns}
+              customFields={customFields}
+              onToggle={toggleColumn}
+              onReset={resetColumns}
+            />
+          </div>
+
+          {/* Densidad (solo tabla) y Tabla | Tarjetas. En celular siempre
+              son tarjetas, asi que no se muestran. */}
+          <div className="hidden items-center gap-2 md:ml-auto md:flex">
+            {effectiveView === 'table' && (
+              <div
+                role="group"
+                aria-label={t('densityLabel')}
+                className="flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
+              >
+                <button
+                  type="button"
+                  aria-pressed={density === 'comfortable'}
+                  onClick={() => changeDensity('comfortable')}
+                  className={segBtn(density === 'comfortable')}
+                  title={t('densityComfortable')}
+                >
+                  <Rows3 className="size-3.5" />
+                  <span className="hidden lg:inline">{t('densityComfortable')}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={density === 'compact'}
+                  onClick={() => changeDensity('compact')}
+                  className={segBtn(density === 'compact')}
+                  title={t('densityCompact')}
+                >
+                  <Rows4 className="size-3.5" />
+                  <span className="hidden lg:inline">{t('densityCompact')}</span>
+                </button>
+              </div>
+            )}
+            <div
+              role="group"
+              aria-label={t('viewLabel')}
+              className="flex items-center rounded-lg border border-border bg-muted/60 p-0.5"
+            >
+              <button
+                type="button"
+                aria-pressed={view === 'table'}
+                onClick={() => changeView('table')}
+                className={segBtn(view === 'table')}
+              >
+                <Table2 className="size-3.5" />
+                {t('viewTable')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={view === 'cards'}
+                onClick={() => changeView('cards')}
+                className={segBtn(view === 'cards')}
+              >
+                <LayoutGrid className="size-3.5" />
+                {t('viewCards')}
+              </button>
+            </div>
+          </div>
         </div>
 
         {/* Active tag-filter chips */}
@@ -527,205 +813,101 @@ export default function ContactsPage() {
         </div>
       )}
 
-      {/* Table */}
-      <div className="rounded-lg border border-border overflow-hidden">
-        <Table>
-          <TableHeader>
-            <TableRow className="border-border hover:bg-transparent">
-              <TableHead className="w-10">
-                <Checkbox
-                  checked={allOnPageSelected}
-                  indeterminate={!allOnPageSelected && someOnPageSelected}
-                  onCheckedChange={toggleSelectAll}
-                  disabled={contacts.length === 0}
-                  aria-label="Select all contacts on this page"
-                />
-              </TableHead>
-              <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
-              <TableHead className="text-muted-foreground">{t('tableColumns.phone')}</TableHead>
-              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.email')}</TableHead>
-              <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.company')}</TableHead>
-              <TableHead className="text-muted-foreground hidden md:table-cell">{t('tableColumns.tags')}</TableHead>
-              <TableHead className="text-muted-foreground hidden lg:table-cell">{t('tableColumns.createdAt')}</TableHead>
-              <TableHead className="text-muted-foreground w-12" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {loading ? (
-              <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
-                  <div className="flex flex-col items-center gap-2">
-                    <Loader2 className="size-6 animate-spin text-primary" />
-                    <p className="text-sm text-muted-foreground">{t('loading')}</p>
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : contacts.length === 0 ? (
-              <TableRow className="border-border">
-                <TableCell colSpan={8} className="text-center py-12">
-                  <div className="flex flex-col items-center gap-2">
-                    <Users className="size-8 text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">
-                      {hasActiveFilters
-                        ? t('noContactsMatch')
-                        : t('noContactsYet')}
-                    </p>
-                    {!hasActiveFilters && (
-                      <GatedButton
-                        canAct={canEdit}
-                        gateReason="add or import contacts"
-                        variant="outline"
-                        size="sm"
-                        onClick={openAddForm}
-                        className="mt-2 border-border text-muted-foreground hover:bg-muted"
-                      >
-                        <Plus className="size-3.5" />
-                        {t('addFirstContact')}
-                      </GatedButton>
-                    )}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              contacts.map((contact) => (
-                <TableRow
-                  key={contact.id}
-                  className="border-border hover:bg-muted/50 cursor-pointer"
-                  onClick={() => openDetail(contact.id)}
-                >
-                  <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox
-                      checked={selected.has(contact.id)}
-                      onCheckedChange={() => toggleSelect(contact.id)}
-                      aria-label={`Select ${contact.name || contact.phone}`}
-                    />
-                  </TableCell>
-                  <TableCell className="text-foreground font-medium">
-                    {contact.name || <span className="text-muted-foreground italic">{t('unnamed')}</span>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground font-mono text-xs">
-                    {contact.phone}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden md:table-cell text-sm">
-                    {contact.email || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground hidden lg:table-cell text-sm">
-                    {contact.company || <span className="text-muted-foreground">-</span>}
-                  </TableCell>
-                  <TableCell className="hidden md:table-cell">
-                    <div className="flex flex-wrap gap-1">
-                      {contact.tags && contact.tags.length > 0 ? (
-                        contact.tags.slice(0, 3).map((tag) => (
-                          <span
-                            key={tag.id}
-                            className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium"
-                            style={{
-                              backgroundColor: tag.color + '20',
-                              color: tag.color,
-                            }}
-                          >
-                            {tag.name}
-                          </span>
-                        ))
-                      ) : (
-                        <span className="text-muted-foreground text-xs">-</span>
-                      )}
-                      {contact.tags && contact.tags.length > 3 && (
-                        <span className="text-[10px] text-muted-foreground">
-                          +{contact.tags.length - 3}
-                        </span>
-                      )}
-                    </div>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-xs hidden lg:table-cell">
-                    {new Date(contact.created_at).toLocaleDateString('en-US', {
-                      month: 'short',
-                      day: 'numeric',
-                      year: 'numeric',
-                    })}
-                  </TableCell>
-                  <TableCell>
-                    <DropdownMenu>
-                      <DropdownMenuTrigger
-                        render={
-                          <Button
-                            variant="ghost"
-                            size="icon-sm"
-                            className="text-muted-foreground hover:text-foreground"
-                            onClick={(e) => e.stopPropagation()}
-                          />
-                        }
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="bg-popover border-border"
-                      >
-                        <DropdownMenuItem
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openEditForm(contact);
-                          }}
-                          className="text-popover-foreground focus:bg-muted focus:text-foreground"
-                        >
-                          <Pencil className="size-4" />
-                          {t('editAction')}
-                        </DropdownMenuItem>
-                        <DropdownMenuSeparator className="bg-border" />
-                        <DropdownMenuItem
-                          variant="destructive"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            confirmDelete(contact);
-                          }}
-                        >
-                          <Trash2 className="size-4" />
-                          {t('deleteAction')}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </TableCell>
-                </TableRow>
-              ))
-            )}
-          </TableBody>
-        </Table>
-      </div>
+      {/* Tabla o tarjetas */}
+      {effectiveView === 'table' ? (
+        <ContactsTable
+          rows={rows}
+          columns={visibleColumns}
+          fieldsById={fieldsById}
+          currency={defaultCurrency}
+          density={density}
+          sort={sort}
+          onSort={handleSort}
+          selected={selected}
+          onToggleSelect={toggleSelect}
+          allSelected={allOnPageSelected}
+          someSelected={someOnPageSelected}
+          onToggleAll={toggleSelectAll}
+          actions={rowActions}
+          placeholder={placeholder}
+        />
+      ) : placeholder ? (
+        <div className="rounded-xl border border-border bg-card py-12 text-center">
+          {placeholder}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
+            <Checkbox
+              checked={allOnPageSelected}
+              indeterminate={!allOnPageSelected && someOnPageSelected}
+              onCheckedChange={toggleSelectAll}
+            />
+            {t('selectPage')}
+          </label>
+          <ContactsCards
+            rows={rows}
+            columns={visibleColumns}
+            fieldsById={fieldsById}
+            currency={defaultCurrency}
+            selected={selected}
+            onToggleSelect={toggleSelect}
+            actions={rowActions}
+          />
+        </div>
+      )}
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between">
-          <p className="text-xs text-muted-foreground">
-            {t('showingPagination', {
-              start: page * PAGE_SIZE + 1,
-              end: Math.min((page + 1) * PAGE_SIZE, totalCount),
-              total: totalCount
-            })}
-          </p>
-          <div className="flex items-center gap-1">
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={!hasPrev}
-              onClick={() => setPage((p) => p - 1)}
-              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
-            >
-              <ChevronLeft className="size-4" />
-            </Button>
-            <span className="text-xs text-muted-foreground px-2">
-              {t('pageCount', { page: page + 1, total: totalPages })}
-            </span>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              disabled={!hasNext}
-              onClick={() => setPage((p) => p + 1)}
-              className="border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
-            >
-              <ChevronRight className="size-4" />
-            </Button>
+      {/* Pagination: "Mostrando 1–25 de 108" y tamano de pagina */}
+      {totalCount > 0 && (
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-xs text-muted-foreground">
+              {t('showingPagination', {
+                start: range.start,
+                end: range.end,
+                total: totalCount,
+              })}
+            </p>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground">
+              {t('perPage')}
+              <select
+                value={pageSize}
+                onChange={(e) => changePageSize(Number(e.target.value))}
+                className="h-7 rounded-md border border-border bg-card px-1.5 text-xs text-foreground outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              >
+                {PAGE_SIZES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1">
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={!hasPrev}
+                onClick={() => setPage((p) => p - 1)}
+                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <span className="text-xs text-muted-foreground px-2">
+                {t('pageCount', { page: page + 1, total: totalPages })}
+              </span>
+              <Button
+                variant="outline"
+                size="icon-sm"
+                disabled={!hasNext}
+                onClick={() => setPage((p) => p + 1)}
+                className="border-border text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-30"
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          )}
         </div>
       )}
 
@@ -760,11 +942,15 @@ export default function ContactsPage() {
         onImported={fetchContacts}
       />
 
-      {/* Custom Fields Manager (admin+) */}
+      {/* Custom Fields Manager (admin+). Al cerrarlo se recargan las
+          columnas por si se agrego, renombro o borro un campo. */}
       {canEditSettings && (
         <CustomFieldsManager
           open={customFieldsOpen}
-          onOpenChange={setCustomFieldsOpen}
+          onOpenChange={(open) => {
+            setCustomFieldsOpen(open);
+            if (!open) fetchCustomFields();
+          }}
         />
       )}
 
