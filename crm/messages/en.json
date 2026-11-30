@@ -767,8 +767,8 @@
     "analytics": {
       "totalDeals": "Open deals",
       "totalDealsTooltip": "Number of deals in the ordinary stages of this pipeline (every stage except Won and Lost).",
-      "pipelineValue": "Pipeline value",
-      "pipelineValueTooltip": "Sum of the values of the open deals (ordinary stages only). Won and Lost deals are not included.",
+      "pipelineValue": "Open deals value",
+      "pipelineValueTooltip": "Sum of the values of the open deals in this pipeline (ordinary stages only). Won and Lost deals are not included.",
       "weightedValue": "Weighted",
       "weightedValueTooltip": "Expected revenue: each open deal's value × its stage probability. Ordinary stages go from 10% (first) to 90% (last). Won and Lost deals are not included.",
       "wonThisMonth": "Won (month)",
@@ -778,8 +778,8 @@
       "wonCountVsPrev": "{diff} vs {month}",
       "wonSameAsPrev": "same as {month}",
       "avgTicket": "Average ticket",
-      "avgTicketSub": "{count, plural, one {from # won deal} other {from # won deals}}",
-      "avgTicketTooltip": "Average value of the deals in the Won stage of this pipeline (all time): sum of their values ÷ how many there are. Below: how many won deals.",
+      "avgTicketSub": "{count, plural, one {from # deal} other {from # deals}}",
+      "avgTicketTooltip": "Average value of all the deals in this pipeline (open, won and lost): sum of their values ÷ total number of deals. Below: how many deals.",
       "wonVsPrevMonth": "{pct} % vs {month}",
       "howCalculated": "How {label} is calculated"
     }

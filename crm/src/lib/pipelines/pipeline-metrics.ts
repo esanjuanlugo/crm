@@ -1,10 +1,10 @@
-import type { Deal, PipelineStage } from '@/types';
+import type { Deal } from '@/types';
 import { dealClosedAt } from '@/lib/dashboard/queries';
 
 // ============================================================
 // Indicadores del embudo que no son de las oportunidades abiertas:
-// ticket promedio de las ganadas y comparacion de "Ganadas (mes)" con
-// el mes anterior. Logica pura, sin React.
+// ticket promedio y comparacion de las ganadas del mes con el mes
+// anterior. Logica pura, sin React.
 // ============================================================
 
 type DealLike = Pick<Deal, 'value' | 'status' | 'stage_id' | 'created_at'> & {
@@ -12,22 +12,16 @@ type DealLike = Pick<Deal, 'value' | 'status' | 'stage_id' | 'created_at'> & {
   updated_at?: string | null;
 };
 
-/** Ganada: en una etapa de tipo 'won' (o con estatus won, por si falta 045). */
-export function isWonDeal(
-  deal: DealLike,
-  stageById: Map<string, Pick<PipelineStage, 'kind'>>
-): boolean {
-  return stageById.get(deal.stage_id)?.kind === 'won' || deal.status === 'won';
-}
-
-/** Ticket promedio: valor promedio de las oportunidades ganadas. */
-export function averageWonTicket(
-  deals: DealLike[],
-  stageById: Map<string, Pick<PipelineStage, 'kind'>>
-): { count: number; average: number } {
-  const won = deals.filter((d) => isWonDeal(d, stageById));
-  const total = won.reduce((sum, d) => sum + Number(d.value || 0), 0);
-  return { count: won.length, average: won.length > 0 ? total / won.length : 0 };
+/**
+ * Ticket promedio: valor promedio de TODAS las oportunidades del embudo
+ * (abiertas, ganadas y perdidas): suma de valores / cuantas son.
+ */
+export function averageDealValue(deals: Pick<Deal, 'value'>[]): {
+  count: number;
+  average: number;
+} {
+  const total = deals.reduce((sum, d) => sum + Number(d.value || 0), 0);
+  return { count: deals.length, average: deals.length > 0 ? total / deals.length : 0 };
 }
 
 /** Ganadas entre dos fechas [from, to), por fecha de cierre real. */

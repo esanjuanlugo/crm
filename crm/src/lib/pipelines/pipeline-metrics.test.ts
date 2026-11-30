@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  averageWonTicket,
+  averageDealValue,
   countDelta,
   monthBounds,
   wonBetween,
@@ -8,11 +8,6 @@ import {
   wonValueBetween,
 } from './pipeline-metrics';
 
-const stages = new Map([
-  ['open', { kind: 'open' as const }],
-  ['won', { kind: 'won' as const }],
-  ['lost', { kind: 'lost' as const }],
-]);
 const deal = (stage_id: string, value: number, extra: object = {}) => ({
   stage_id,
   value,
@@ -24,15 +19,15 @@ const deal = (stage_id: string, value: number, extra: object = {}) => ({
   ...extra,
 });
 
-describe('averageWonTicket', () => {
-  it('promedia solo las ganadas', () => {
+describe('averageDealValue', () => {
+  it('promedia todas las oportunidades: abiertas, ganadas y perdidas', () => {
     expect(
-      averageWonTicket([deal('won', 1000), deal('won', 3000), deal('open', 9000), deal('lost', 5000)], stages)
-    ).toEqual({ count: 2, average: 2000 });
+      averageDealValue([deal('won', 1000), deal('won', 3000), deal('open', 9000), deal('lost', 3000)])
+    ).toEqual({ count: 4, average: 4000 });
   });
 
-  it('sin ganadas el promedio es 0', () => {
-    expect(averageWonTicket([deal('open', 10)], stages)).toEqual({ count: 0, average: 0 });
+  it('sin oportunidades el promedio es 0', () => {
+    expect(averageDealValue([])).toEqual({ count: 0, average: 0 });
   });
 });
 

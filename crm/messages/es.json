@@ -767,8 +767,8 @@
     "analytics": {
       "totalDeals": "Oportunidades abiertas",
       "totalDealsTooltip": "Cantidad de oportunidades en las etapas normales de este embudo (todas menos Ganada y Perdida).",
-      "pipelineValue": "Valor del embudo",
-      "pipelineValueTooltip": "Suma del valor de las oportunidades abiertas (solo etapas normales). No incluye las ganadas ni las perdidas.",
+      "pipelineValue": "Valor de oportunidades abiertas",
+      "pipelineValueTooltip": "Suma del valor de las oportunidades abiertas de este embudo (solo etapas normales). No incluye las ganadas ni las perdidas.",
       "weightedValue": "Ponderado",
       "weightedValueTooltip": "Ingresos esperados: valor de cada oportunidad abierta × probabilidad de su etapa. Las etapas normales van de 10% (la primera) a 90% (la última). No incluye las ganadas ni las perdidas.",
       "wonThisMonth": "Ganadas (mes)",
@@ -778,8 +778,8 @@
       "wonCountVsPrev": "{diff} vs {month}",
       "wonSameAsPrev": "igual que {month}",
       "avgTicket": "Ticket promedio",
-      "avgTicketSub": "{count, plural, one {de # ganada} other {de # ganadas}}",
-      "avgTicketTooltip": "Valor promedio de las oportunidades en la etapa Ganada de este embudo (todas las fechas): suma de sus valores ÷ cuántas son. Debajo: cuántas ganadas.",
+      "avgTicketSub": "{count, plural, one {de # oportunidad} other {de # oportunidades}}",
+      "avgTicketTooltip": "Valor promedio de todas las oportunidades de este embudo (abiertas, ganadas y perdidas): suma de sus valores ÷ número total de oportunidades. Debajo: cuántas son.",
       "wonVsPrevMonth": "{pct} % vs {month}",
       "howCalculated": "Cómo se calcula {label}"
     }

@@ -17,7 +17,7 @@ import { isSystemStage, sortStages } from "@/lib/pipelines/stage-status";
 import { dealClosedAt } from "@/lib/dashboard/queries";
 import { intlLocale } from "@/lib/locale";
 import {
-  averageWonTicket,
+  averageDealValue,
   countDelta,
   monthBounds,
   monthOverMonth,
@@ -81,8 +81,9 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       0,
     );
 
-    // Ticket promedio: valor promedio de las ganadas (etapa Ganada) del embudo.
-    const ticket = averageWonTicket(deals, stageById);
+    // Ticket promedio: valor promedio de TODAS las oportunidades del
+    // embudo seleccionado (abiertas, ganadas y perdidas).
+    const ticket = averageDealValue(deals);
 
     // Comparacion con el mes anterior completo, por fecha de cierre.
     const { prevMonthStart } = monthBounds(now);
@@ -126,7 +127,7 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
         {/* Una sola tarjeta; gap-px sobre bg-border dibuja divisores finos. */}
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/60 md:grid-cols-4">
           <Metric
-            icon={<BarChart3 className="h-4 w-4 text-muted-foreground" />}
+            icon={<BarChart3 className="h-4 w-4 text-blue-500" />}
             label={t("totalDeals")}
             value={String(stats.totalCount)}
             tooltip={t("totalDealsTooltip")}
