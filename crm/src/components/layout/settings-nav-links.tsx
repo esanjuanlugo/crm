@@ -73,7 +73,7 @@ export function SettingsNavLinks({
   mini = false,
 }: {
   onNavigate?: () => void;
-  /** Menu colapsado: solo iconos con tooltip. */
+  /** Menu contraido: solo se ven los iconos. */
   mini?: boolean;
 }) {
   return (

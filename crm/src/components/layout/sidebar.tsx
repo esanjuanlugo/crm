@@ -1,8 +1,12 @@
 "use client";
 
-import { ChatwiseLogo } from "@/components/brand/chatwise-logo";
+import { ChatwiseMark } from "@/components/brand/chatwise-logo";
 import { SettingsNavLinks } from "@/components/layout/settings-nav-links";
-import { SidebarNavItem } from "@/components/layout/sidebar-nav-item";
+import {
+  SIDEBAR_ICON_COL,
+  SidebarNavItem,
+  sidebarTextFade,
+} from "@/components/layout/sidebar-nav-item";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { useSidebarPeek } from "@/hooks/use-sidebar-peek";
 import { sidebarExpanded, sidebarOverlay } from "@/lib/layout/sidebar-pin";
@@ -227,15 +231,20 @@ export function Sidebar({
       >
         {/* Logo row. On mobile we put a close button here; on desktop the
             close button is hidden since the sidebar is always-visible. */}
-        <div
-          className={cn(
-            "flex h-14 shrink-0 items-center gap-2 border-b border-border",
-            mini ? "justify-center px-0" : "justify-between px-4",
-          )}
-        >
-          <Link href="/dashboard" className="flex items-center gap-2">
-            {/* Colapsado: solo el logo pequeno */}
-            <ChatwiseLogo showWordmark={!mini} />
+        {/* Mismo padding en ambos estados: el icono del logo (32px con
+            px-4) queda centrado en la barra de 64px y no se mueve; el
+            texto "Chatwise" solo aparece con fade. */}
+        <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border px-4">
+          <Link href="/dashboard" className="flex min-w-0 items-center gap-2.5">
+            <ChatwiseMark className="h-8 w-8 shrink-0" />
+            <span
+              className={cn(
+                "text-sm font-semibold leading-none tracking-wide text-foreground",
+                sidebarTextFade(mini),
+              )}
+            >
+              Chat<span className="text-primary">wise</span>
+            </span>
           </Link>
           <button
             type="button"
@@ -248,12 +257,9 @@ export function Sidebar({
         </div>
 
         {/* Main navigation */}
-        <nav
-          className={cn(
-            "flex-1 overflow-y-auto overflow-x-hidden py-5",
-            mini ? "px-2" : "px-3",
-          )}
-        >
+        {/* px-2 fijo: con la columna de icono de 48px, los iconos quedan
+            centrados en 64px y en el mismo lugar al desplegar. */}
+        <nav className="flex-1 overflow-y-auto overflow-x-hidden px-2 py-5">
           <ul className="flex flex-col gap-0.5">
             {navItems.map((item) => {
               const isActive =
@@ -306,52 +312,74 @@ export function Sidebar({
                           {t("beta")}
                         </span>
                       )}
-                      {showUnreadDot && unreadDot}
                       {showNotificationBadge && notificationBadge}
                     </>
                   }
+                  // El punto de no leidos va siempre sobre el icono: misma
+                  // posicion contraido y desplegado.
+                  iconBadge={showUnreadDot ? unreadDot : null}
                   miniBadge={
-                    showUnreadDot ? (
-                      unreadDot
-                    ) : showNotificationBadge ? (
+                    showNotificationBadge ? (
                       <span className="block h-2 w-2 rounded-full bg-primary" />
                     ) : null
                   }
                 />
               );
             })}
-            {/* Colapsado: el titulo del grupo se vuelve una linea */}
-            {mini ? (
-              <li aria-hidden className="mx-2 my-3 border-t border-border" />
-            ) : (
-              <li className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+            {/* Grupo: misma altura en ambos estados; contraido se ve la
+                linea y desplegado el titulo, con fade cruzado. */}
+            <li className="relative mt-3 h-8">
+              <span
+                aria-hidden
+                className={cn(
+                  "absolute inset-x-3 top-1/2 h-px bg-border transition-opacity duration-150",
+                  mini ? "opacity-100 delay-100" : "opacity-0",
+                )}
+              />
+              <span
+                className={cn(
+                  "absolute inset-y-0 left-3 flex items-center text-[11px] font-semibold uppercase tracking-wider text-muted-foreground/60",
+                  sidebarTextFade(mini),
+                )}
+              >
                 {tSettings("pageTitle")}
-              </li>
-            )}
+              </span>
+            </li>
             <SettingsNavLinks onNavigate={onClose} mini={mini} />
           </ul>
         </nav>
 
         {/* Fijar / desfijar (solo escritorio, visible con el menu
             desplegado). Atajo: Ctrl+B / Cmd+B. */}
-        {onTogglePinned && !mini && (
-          <div className="hidden shrink-0 border-t border-border px-3 py-3 lg:block">
+        {/* Siempre montado y con la misma altura (no empuja nada); contraido
+            solo se oculta con opacidad. */}
+        {onTogglePinned && (
+          <div className="hidden shrink-0 border-t border-border px-2 py-2 lg:block">
             <button
               type="button"
               onClick={onTogglePinned}
               aria-pressed={pinned}
+              aria-hidden={mini || undefined}
+              tabIndex={mini ? -1 : undefined}
               aria-keyshortcuts={isMac ? "Meta+B" : "Control+B"}
-              className="flex w-full items-center gap-3 whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/60 hover:text-foreground"
-            >
-              {pinned ? (
-                <PinOff className="h-4 w-4 shrink-0" />
-              ) : (
-                <Pin className="h-4 w-4 shrink-0" />
+              className={cn(
+                "flex h-10 w-full items-center overflow-hidden rounded-lg text-sm font-medium text-muted-foreground transition-[opacity,color,background-color] duration-150 hover:bg-muted/60 hover:text-foreground",
+                mini ? "pointer-events-none opacity-0" : "opacity-100 delay-100",
               )}
-              <span className="flex-1 truncate text-left">{pinLabel}</span>
-              <kbd className="rounded border border-border px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground/80">
-                {shortcut}
-              </kbd>
+            >
+              <span className={SIDEBAR_ICON_COL}>
+                {pinned ? (
+                  <PinOff aria-hidden className="h-5 w-5" />
+                ) : (
+                  <Pin aria-hidden className="h-5 w-5" />
+                )}
+              </span>
+              <span className={cn("flex min-w-0 flex-1 items-center gap-2 pr-3", sidebarTextFade(mini))}>
+                <span className="min-w-0 flex-1 truncate text-left">{pinLabel}</span>
+                <kbd className="rounded border border-border px-1.5 py-0.5 font-sans text-[10px] text-muted-foreground/80">
+                  {shortcut}
+                </kbd>
+              </span>
             </button>
           </div>
         )}
