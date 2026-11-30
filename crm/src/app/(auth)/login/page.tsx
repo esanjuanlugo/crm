@@ -174,8 +174,8 @@ function ModernLoginInner() {
           </ul>
         </div>
 
-        {/* Decorative chat preview */}
-        <div className="relative [@media(max-height:720px)]:hidden">
+        {/* Decorative chat preview (solo se oculta por debajo de 560px de alto, en globals.css) */}
+        <div className="login-chat-demo relative">
           <LoginChatDemo incoming={c.chatIn} outgoing={c.chatOut} />
         </div>
       </aside>
