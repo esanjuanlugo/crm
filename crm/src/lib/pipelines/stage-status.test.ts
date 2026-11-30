@@ -4,6 +4,8 @@ import {
   stageMoveConfirmation,
   sortStages,
   isSystemStage,
+  stageColor,
+  SYSTEM_STAGE_COLORS,
 } from './stage-status';
 import { computeStageProbability } from '../pipeline-probability';
 import type { StageKind } from '@/types';
@@ -114,5 +116,19 @@ describe('computeStageProbability', () => {
         ) * 100
       );
     expect([p('x'), p('y'), p('z')]).toEqual([10, 90, 100]);
+  });
+});
+
+describe('stageColor', () => {
+  it('usa el color de la etapa en las abiertas', () => {
+    expect(stageColor({ color: '#f59e0b', kind: 'open' })).toBe('#f59e0b');
+    expect(stageColor({ color: '#3b82f6' })).toBe('#3b82f6');
+  });
+  it('Ganada y Perdida usan sus colores fijos de sistema', () => {
+    expect(stageColor({ color: '#000000', kind: 'won' })).toBe(SYSTEM_STAGE_COLORS.won);
+    expect(stageColor({ color: '#000000', kind: 'lost' })).toBe(SYSTEM_STAGE_COLORS.lost);
+  });
+  it('sin etapa devuelve un gris neutro', () => {
+    expect(stageColor(null)).toBe('#94a3b8');
   });
 });

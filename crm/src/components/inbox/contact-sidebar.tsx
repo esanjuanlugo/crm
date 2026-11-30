@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { cn } from "@/lib/utils";
@@ -15,23 +15,62 @@ import {
   DollarSign,
   StickyNote,
   Plus,
+  Pencil,
+  X,
 } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { ContactDetailView } from "@/components/contacts/contact-detail-view";
+import { ContactTagPicker } from "@/components/inbox/contact-tag-picker";
+import { addContactTag, deleteContactTag } from "@/lib/contacts/tag-api";
 import {
   CONTACT_DEALS_PREVIEW,
   dealHref,
-  dealStatus,
   sortContactDeals,
 } from "@/lib/inbox/contact-deals";
+import { stageColor } from "@/lib/pipelines/stage-status";
 import { format } from "date-fns";
 import { useTranslations } from "next-intl";
 
 interface ContactSidebarProps {
   contact: Contact | null;
+  /**
+   * Cambios del contacto (nombre, datos o etiquetas) para que la bandeja
+   * actualice el encabezado, la lista y el filtro sin recargar.
+   */
+  onContactUpdated?: (patch: Partial<Contact> & { id: string }) => void;
+  /** Se creo una etiqueta nueva (el filtro de la lista debe recargarlas). */
+  onTagsCatalogChanged?: () => void;
 }
 
-export function ContactSidebar({ contact }: ContactSidebarProps) {
+type ContactTagItem = Tag & { contact_tag_id: string };
+
+/** Colores para etiquetas nuevas (los mismos de Ajustes -> Etiquetas). */
+const NEW_TAG_COLORS = [
+  "#ef4444",
+  "#f97316",
+  "#f59e0b",
+  "#10b981",
+  "#06b6d4",
+  "#3b82f6",
+  "#8b5cf6",
+  "#ec4899",
+];
+
+function toTagList(items: ContactTagItem[]): Tag[] {
+  return items.map((item) => {
+    const tag: Tag & { contact_tag_id?: string } = { ...item };
+    delete tag.contact_tag_id;
+    return tag;
+  });
+}
+
+export function ContactSidebar({
+  contact,
+  onContactUpdated,
+  onTagsCatalogChanged,
+}: ContactSidebarProps) {
   const tSidebar = useTranslations("Inbox.sidebar");
   const tThread = useTranslations("Inbox.messageThread");
 
@@ -39,34 +78,54 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
   const [copied, setCopied] = useState(false);
   const [deals, setDeals] = useState<Deal[]>([]);
   const [notes, setNotes] = useState<ContactNote[]>([]);
-  const [tags, setTags] = useState<(Tag & { contact_tag_id: string })[]>([]);
+  const [tags, setTags] = useState<ContactTagItem[]>([]);
+  // Copia sincronica de las etiquetas para los cambios optimistas (varios
+  // clics seguidos no deben pisarse entre si).
+  const tagsRef = useRef<ContactTagItem[]>([]);
+  const [allTags, setAllTags] = useState<Tag[]>([]);
+  const [creatingTag, setCreatingTag] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(false);
   const [newNote, setNewNote] = useState("");
   const [addingNote, setAddingNote] = useState(false);
   // Contacto cuya lista de oportunidades esta expandida ("Ver todas").
   const [showAllDealsFor, setShowAllDealsFor] = useState<string | null>(null);
 
-  const fetchContactData = useCallback(async () => {
-    if (!contact) return;
+  const contactId = contact?.id ?? null;
+
+  const applyTags = useCallback(
+    (update: (current: ContactTagItem[]) => ContactTagItem[]) => {
+      tagsRef.current = update(tagsRef.current);
+      setTags(tagsRef.current);
+    },
+    [],
+  );
+
+  // Depende solo del id: renombrar el contacto no vuelve a cargar todo.
+  const fetchContactData = useCallback(async (): Promise<ContactTagItem[] | null> => {
+    if (!contactId) return null;
 
     const supabase = createClient();
 
     // Fetch deals, notes, and tags in parallel
-    const [dealsRes, notesRes, tagsRes] = await Promise.all([
+    const [dealsRes, notesRes, tagsRes, allTagsRes] = await Promise.all([
       supabase
         .from("deals")
         .select("*, stage:pipeline_stages(*)")
-        .eq("contact_id", contact.id)
+        .eq("contact_id", contactId)
         .order("created_at", { ascending: false }),
       supabase
         .from("contact_notes")
         .select("*")
-        .eq("contact_id", contact.id)
+        .eq("contact_id", contactId)
         .order("created_at", { ascending: false }),
       supabase
         .from("contact_tags")
         .select("id, tag_id, tags(*)")
-        .eq("contact_id", contact.id),
+        .eq("contact_id", contactId),
+      supabase.from("tags").select("*").order("name"),
     ]);
+
+    if (allTagsRes.data) setAllTags(allTagsRes.data as Tag[]);
 
     if (dealsRes.data) setDeals(dealsRes.data);
     if (notesRes.data) setNotes(notesRes.data);
@@ -77,9 +136,11 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
           ...(ct.tags as Tag),
           contact_tag_id: ct.id as string,
         }));
-      setTags(mapped);
+      applyTags(() => mapped);
+      return mapped;
     }
-  }, [contact]);
+    return null;
+  }, [contactId, applyTags]);
 
   // Load on contact change. setContactData/setTags run inside async
   // Supabase callbacks, not synchronously in the effect body.
@@ -87,6 +148,88 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     fetchContactData();
   }, [fetchContactData]);
+
+  /** Marcar o desmarcar una etiqueta: optimista, se guarda al momento. */
+  const handleToggleTag = useCallback(
+    async (tag: Tag) => {
+      if (!contactId) return;
+      const had = tagsRef.current.some((t) => t.id === tag.id);
+      const item: ContactTagItem = { ...tag, contact_tag_id: tag.id };
+      applyTags((curr) =>
+        had ? curr.filter((t) => t.id !== tag.id) : [...curr, item],
+      );
+      try {
+        if (had) await deleteContactTag(contactId, tag.id);
+        else await addContactTag(contactId, tag.id);
+        toast.success(
+          had
+            ? tSidebar("tagRemoved", { name: tag.name })
+            : tSidebar("tagAdded", { name: tag.name }),
+        );
+        onContactUpdated?.({ id: contactId, tags: toTagList(tagsRef.current) });
+      } catch {
+        // Revertir solo esta etiqueta.
+        applyTags((curr) =>
+          had
+            ? curr.some((t) => t.id === tag.id)
+              ? curr
+              : [...curr, item]
+            : curr.filter((t) => t.id !== tag.id),
+        );
+        toast.error(tSidebar("tagUpdateFailed"));
+      }
+    },
+    [contactId, applyTags, onContactUpdated, tSidebar],
+  );
+
+  /** "Crear etiqueta 'X'": misma tabla y datos que Ajustes -> Etiquetas. */
+  const handleCreateTag = useCallback(
+    async (name: string) => {
+      if (!contactId || !accountId) return;
+      setCreatingTag(true);
+      const supabase = createClient();
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      const { data, error } = await supabase
+        .from("tags")
+        .insert({
+          user_id: session?.user?.id,
+          account_id: accountId,
+          name,
+          color: NEW_TAG_COLORS[allTags.length % NEW_TAG_COLORS.length],
+        })
+        .select()
+        .single();
+      setCreatingTag(false);
+      if (error || !data) {
+        toast.error(tSidebar("tagCreateFailed"));
+        return;
+      }
+      const created = data as Tag;
+      setAllTags((prev) =>
+        [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
+      );
+      onTagsCatalogChanged?.();
+      await handleToggleTag(created);
+    },
+    [contactId, accountId, allTags.length, handleToggleTag, onTagsCatalogChanged, tSidebar],
+  );
+
+  /** Al guardar en "Detalles del contacto": datos y etiquetas al dia. */
+  const handleDetailUpdated = useCallback(async () => {
+    if (!contactId) return;
+    const supabase = createClient();
+    const [{ data }, freshTags] = await Promise.all([
+      supabase.from("contacts").select("*").eq("id", contactId).single(),
+      fetchContactData(),
+    ]);
+    onContactUpdated?.({
+      ...((data as Contact | null) ?? {}),
+      id: contactId,
+      ...(freshTags ? { tags: toTagList(freshTags) } : {}),
+    });
+  }, [contactId, fetchContactData, onContactUpdated]);
 
   const handleCopyPhone = useCallback(async () => {
     if (!contact?.phone) return;
@@ -164,9 +307,21 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                 initials
               )}
             </div>
-            <h3 className="mt-3 text-sm font-semibold text-foreground">
-              {displayName}
-            </h3>
+            <div className="mt-3 flex max-w-full items-center gap-1">
+              <h3 className="truncate text-sm font-semibold text-foreground">
+                {displayName}
+              </h3>
+              {/* Mismo modal que la pagina Contactos */}
+              <button
+                type="button"
+                onClick={() => setDetailOpen(true)}
+                aria-label={tSidebar("editContact")}
+                title={tSidebar("editContact")}
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              >
+                <Pencil className="h-3.5 w-3.5" />
+              </button>
+            </div>
             {contact.company && (
               <p className="text-xs text-muted-foreground">{contact.company}</p>
             )}
@@ -203,6 +358,13 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
             <div className="flex items-center gap-2 px-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
               <TagIcon className="h-3 w-3" />
               {tSidebar("tags")}
+              <ContactTagPicker
+                allTags={allTags}
+                selectedIds={tags.map((t) => t.id)}
+                onToggle={handleToggleTag}
+                onCreate={handleCreateTag}
+                creating={creatingTag}
+              />
             </div>
             <div className="mt-2 flex flex-wrap gap-1">
               {tags.length === 0 ? (
@@ -210,14 +372,24 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               ) : (
                 tags.map((tag) => (
                   <span
-                    key={tag.contact_tag_id}
-                    className="rounded-full px-2 py-0.5 text-[10px] font-medium"
+                    key={tag.id}
+                    className="group/tag inline-flex items-center gap-0.5 rounded-full py-0.5 pl-2 pr-1 text-[10px] font-medium"
                     style={{
                       backgroundColor: `${tag.color}20`,
                       color: tag.color,
                     }}
                   >
                     {tag.name}
+                    {/* Quitar: visible al pasar el mouse (o con el foco) */}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleTag(tag)}
+                      aria-label={tSidebar("removeTag", { name: tag.name })}
+                      title={tSidebar("removeTag", { name: tag.name })}
+                      className="flex h-3.5 w-3.5 items-center justify-center rounded-full opacity-0 transition-opacity hover:bg-black/20 focus-visible:opacity-100 group-hover/tag:opacity-100"
+                    >
+                      <X className="h-2.5 w-2.5" />
+                    </button>
                   </span>
                 ))
               )}
@@ -255,23 +427,23 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
                         {deal.currency ?? "$"}
                         {deal.value.toLocaleString()}
                       </span>
-                      {deal.stage &&
-                        (dealStatus(deal) === "won" ? (
-                          // Mismo dorado que "Ultimas ganadas" del panel.
-                          <span className="rounded-full bg-amber-400/10 px-1.5 py-0.5 text-[10px] text-amber-400">
-                            {deal.stage.name}
-                          </span>
-                        ) : (
+                      {deal.stage && (
+                        // Color real de la etapa, como en el tablero de
+                        // embudos (Ganada/Perdida: colores fijos de sistema).
+                        <span
+                          className="inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
+                          style={{
+                            backgroundColor: `color-mix(in srgb, ${stageColor(deal.stage)} 15%, transparent)`,
+                            color: stageColor(deal.stage),
+                          }}
+                        >
                           <span
-                            className="rounded-full px-1.5 py-0.5 text-[10px]"
-                            style={{
-                              backgroundColor: `${deal.stage.color}20`,
-                              color: deal.stage.color,
-                            }}
-                          >
-                            {deal.stage.name}
-                          </span>
-                        ))}
+                            className="h-1.5 w-1.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: stageColor(deal.stage) }}
+                          />
+                          {deal.stage.name}
+                        </span>
+                      )}
                     </div>
                   </Link>
                 ))
@@ -339,6 +511,14 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
           </div>
         </div>
       </div>
+
+      {/* Mismo modal "Detalles del contacto" que la pagina Contactos */}
+      <ContactDetailView
+        open={detailOpen}
+        onOpenChange={setDetailOpen}
+        contactId={contact.id}
+        onUpdated={handleDetailUpdated}
+      />
     </div>
   );
 }

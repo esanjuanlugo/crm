@@ -34,6 +34,8 @@ interface ConversationListProps {
    * or the tab was throttled. Optional so existing callers keep working.
    */
   resyncToken?: number;
+  /** Incrementar cuando se crea una etiqueta, para recargar el filtro. */
+  tagsRefreshToken?: number;
 }
 
 const STATUS_COLORS: Record<ConversationStatus, string> = {
@@ -52,6 +54,7 @@ export function ConversationList({
   conversations,
   onConversationsLoaded,
   resyncToken = 0,
+  tagsRefreshToken = 0,
 }: ConversationListProps) {
   const t = useTranslations("Inbox.conversationList");
   
@@ -138,7 +141,8 @@ export function ConversationList({
     return () => {
       cancelled = true;
     };
-  }, []);
+    // tagsRefreshToken: el panel del contacto creo una etiqueta nueva.
+  }, [tagsRefreshToken]);
 
   // Company options are derived from the loaded conversations — there's no
   // separate companies table, and only companies with a live conversation

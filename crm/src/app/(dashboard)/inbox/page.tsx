@@ -78,6 +78,38 @@ function InboxPageInner() {
     }
   }, []);
 
+  /** Se incrementa cuando el panel del contacto crea una etiqueta. */
+  const [tagsRefreshToken, setTagsRefreshToken] = useState(0);
+  const handleTagsCatalogChanged = useCallback(() => {
+    setTagsRefreshToken((n) => n + 1);
+  }, []);
+
+  /**
+   * El panel del contacto edito el contacto (nombre, datos o etiquetas):
+   * se refleja en el panel, en el encabezado de la conversacion y en la
+   * lista (incluido el filtro de etiquetas) sin recargar.
+   */
+  const handleContactUpdated = useCallback(
+    (patch: Partial<Contact> & { id: string }) => {
+      setActiveContact((prev) =>
+        prev && prev.id === patch.id ? { ...prev, ...patch } : prev,
+      );
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.contact && c.contact.id === patch.id
+            ? { ...c, contact: { ...c.contact, ...patch } }
+            : c,
+        ),
+      );
+      setActiveConversation((prev) =>
+        prev?.contact && prev.contact.id === patch.id
+          ? { ...prev, contact: { ...prev.contact, ...patch } }
+          : prev,
+      );
+    },
+    [],
+  );
+
   const handleToggleContactPanel = useCallback(() => {
     setContactPanelOpen((prev) => {
       const next = !prev;
@@ -590,6 +622,7 @@ function InboxPageInner() {
             conversations={conversations}
             onConversationsLoaded={handleConversationsLoaded}
             resyncToken={resyncToken}
+            tagsRefreshToken={tagsRefreshToken}
           />
         </div>
 
@@ -632,7 +665,11 @@ function InboxPageInner() {
             toggle — which is itself desktop-only — never affects it. */}
         {contactPanelOpen && (
           <div className="hidden h-full lg:block">
-            <ContactSidebar contact={activeContact} />
+            <ContactSidebar
+              contact={activeContact}
+              onContactUpdated={handleContactUpdated}
+              onTagsCatalogChanged={handleTagsCatalogChanged}
+            />
           </div>
         )}
       </div>

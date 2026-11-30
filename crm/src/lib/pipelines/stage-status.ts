@@ -60,3 +60,22 @@ export function isSystemStage(
 ): boolean {
   return stage?.kind === 'won' || stage?.kind === 'lost';
 }
+
+/**
+ * Colores fijos de las etapas de sistema (migracion 045: el trigger los
+ * impone en la base de datos, son los mismos que pinta el tablero).
+ */
+export const SYSTEM_STAGE_COLORS = { won: '#22c55e', lost: '#ef4444' } as const;
+
+/**
+ * Color de una etapa tal como se ve en el tablero de embudos: el de la
+ * etapa (pipeline_stages.color) y, en Ganada/Perdida, el fijo de sistema.
+ */
+export function stageColor(
+  stage: Pick<PipelineStage, 'color' | 'kind'> | null | undefined
+): string {
+  if (stage?.kind === 'won' || stage?.kind === 'lost') {
+    return SYSTEM_STAGE_COLORS[stage.kind];
+  }
+  return stage?.color || '#94a3b8';
+}
