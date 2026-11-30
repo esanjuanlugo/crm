@@ -774,6 +774,10 @@
       "wonThisMonth": "Ganadas (mes)",
       "wonThisMonthTooltip": "Monto de las oportunidades que pasaron a la etapa Ganada de este embudo desde el primer día del mes actual, según su fecha de cierre (closed_at). Debajo: cuántas oportunidades son.",
       "wonThisMonthCount": "{count, plural, one {# oportunidad} other {# oportunidades}}",
+      "avgTicket": "Ticket promedio",
+      "avgTicketSub": "{count, plural, one {de # ganada} other {de # ganadas}}",
+      "avgTicketTooltip": "Valor promedio de las oportunidades en la etapa Ganada de este embudo (todas las fechas): suma de sus valores ÷ cuántas son. Debajo: cuántas ganadas.",
+      "wonVsPrevMonth": "{pct} % vs {month}",
       "howCalculated": "Cómo se calcula {label}"
     }
   },

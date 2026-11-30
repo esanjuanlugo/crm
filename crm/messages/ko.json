@@ -774,6 +774,10 @@
       "wonThisMonth": "성사 (월)",
       "wonThisMonthTooltip": "이번 달 1일 이후 종료일(closed_at) 기준으로 이 파이프라인의 성사 단계로 이동한 딜의 금액입니다. 아래: 딜 수.",
       "wonThisMonthCount": "{count, plural, other {딜 #건}}",
+      "avgTicket": "평균 객단가",
+      "avgTicketSub": "{count, plural, other {성사 딜 #건 기준}}",
+      "avgTicketTooltip": "이 파이프라인의 성사 단계에 있는 딜의 평균 금액(전체 기간)입니다: 금액 합계 ÷ 딜 수. 아래: 성사 딜 수.",
+      "wonVsPrevMonth": "{month} 대비 {pct}%",
       "howCalculated": "{label} 계산 방법"
     }
   },

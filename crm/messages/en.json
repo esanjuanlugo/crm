@@ -774,6 +774,10 @@
       "wonThisMonth": "Won (month)",
       "wonThisMonthTooltip": "Amount of the deals moved to the Won stage of this pipeline since the first day of the current month, by their close date (closed_at). Below: how many deals.",
       "wonThisMonthCount": "{count, plural, one {# deal} other {# deals}}",
+      "avgTicket": "Average ticket",
+      "avgTicketSub": "{count, plural, one {from # won deal} other {from # won deals}}",
+      "avgTicketTooltip": "Average value of the deals in the Won stage of this pipeline (all time): sum of their values ÷ how many there are. Below: how many won deals.",
+      "wonVsPrevMonth": "{pct} % vs {month}",
       "howCalculated": "How {label} is calculated"
     }
   },
