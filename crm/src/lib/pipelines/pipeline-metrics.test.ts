@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   averageWonTicket,
+  countDelta,
   monthBounds,
+  wonBetween,
   monthOverMonth,
   wonValueBetween,
 } from './pipeline-metrics';
@@ -44,6 +46,24 @@ describe('wonValueBetween', () => {
     ];
     const { monthStart, prevMonthStart } = monthBounds(new Date(2026, 10, 15));
     expect(wonValueBetween(deals, prevMonthStart, monthStart)).toBe(150);
+  });
+});
+
+describe('wonBetween / countDelta', () => {
+  it('cuenta y suma las ganadas del rango', () => {
+    const deals = [
+      deal('won', 100, { closed_at: '2026-11-03T12:00:00' }),
+      deal('won', 200, { closed_at: '2026-11-20T12:00:00' }),
+      deal('won', 999, { closed_at: '2026-10-20T12:00:00' }),
+    ];
+    const { monthStart } = monthBounds(new Date(2026, 10, 25));
+    expect(wonBetween(deals, monthStart, new Date(2026, 11, 1))).toEqual({ count: 2, value: 300 });
+  });
+
+  it('diferencia absoluta contra el mes anterior', () => {
+    expect(countDelta(13, 9)).toEqual({ diff: 4, direction: 'up' });
+    expect(countDelta(3, 5)).toEqual({ diff: 2, direction: 'down' });
+    expect(countDelta(4, 4)).toEqual({ diff: 0, direction: 'flat' });
   });
 });
 

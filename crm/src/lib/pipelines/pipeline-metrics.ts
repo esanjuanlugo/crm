@@ -30,15 +30,35 @@ export function averageWonTicket(
   return { count: won.length, average: won.length > 0 ? total / won.length : 0 };
 }
 
+/** Ganadas entre dos fechas [from, to), por fecha de cierre real. */
+export function wonBetween(
+  deals: DealLike[],
+  from: Date,
+  to: Date
+): { count: number; value: number } {
+  const won = deals.filter((d) => {
+    if (d.status !== 'won') return false;
+    const closed = new Date(dealClosedAt(d));
+    return closed >= from && closed < to;
+  });
+  return {
+    count: won.length,
+    value: won.reduce((sum, d) => sum + Number(d.value || 0), 0),
+  };
+}
+
 /** Monto ganado entre dos fechas [from, to), por fecha de cierre real. */
 export function wonValueBetween(deals: DealLike[], from: Date, to: Date): number {
-  return deals
-    .filter((d) => {
-      if (d.status !== 'won') return false;
-      const closed = new Date(dealClosedAt(d));
-      return closed >= from && closed < to;
-    })
-    .reduce((sum, d) => sum + Number(d.value || 0), 0);
+  return wonBetween(deals, from, to).value;
+}
+
+/** Diferencia absoluta contra el mes anterior ("▲ 4", "▼ 2", "igual"). */
+export function countDelta(
+  current: number,
+  previous: number
+): { diff: number; direction: 'up' | 'down' | 'flat' } {
+  const diff = current - previous;
+  return { diff: Math.abs(diff), direction: diff > 0 ? 'up' : diff < 0 ? 'down' : 'flat' };
 }
 
 /**

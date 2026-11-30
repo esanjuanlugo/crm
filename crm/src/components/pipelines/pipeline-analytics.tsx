@@ -18,9 +18,10 @@ import { dealClosedAt } from "@/lib/dashboard/queries";
 import { intlLocale } from "@/lib/locale";
 import {
   averageWonTicket,
+  countDelta,
   monthBounds,
   monthOverMonth,
-  wonValueBetween,
+  wonBetween,
 } from "@/lib/pipelines/pipeline-metrics";
 import { cn } from "@/lib/utils";
 
@@ -85,7 +86,7 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
 
     // Comparacion con el mes anterior completo, por fecha de cierre.
     const { prevMonthStart } = monthBounds(now);
-    const wonPrevMonthValue = wonValueBetween(deals, prevMonthStart, monthStart);
+    const wonPrevMonth = wonBetween(deals, prevMonthStart, monthStart);
 
     return {
       totalCount,
@@ -94,7 +95,8 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
       wonThisMonth,
       wonThisMonthValue,
       ticket,
-      wonVsPrev: monthOverMonth(wonThisMonthValue, wonPrevMonthValue),
+      wonCountVsPrev: countDelta(wonThisMonth, wonPrevMonth.count),
+      wonValueVsPrev: monthOverMonth(wonThisMonthValue, wonPrevMonth.value),
       prevMonthName: prevMonthStart.toLocaleDateString(intlLocale(), { month: "long" }),
     };
   }, [deals, sortedStages]);
@@ -111,14 +113,16 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
     )
     .join(", ");
 
-  const vs = stats.wonVsPrev;
+  const count = stats.wonCountVsPrev;
+  const value = stats.wonValueVsPrev;
 
   return (
     <TooltipProvider>
-      {/* Escritorio: franja de 4 indicadores + tarjeta de ganadas (~25 %),
-          misma altura. Tablet: ganadas abajo a todo el ancho. Celular:
-          indicadores en 2 columnas y ganadas al final. */}
-      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,1fr)]">
+      {/* Escritorio: franja de 4 indicadores + tarjeta de ganadas con 2;
+          2fr/1fr deja todas las columnas del mismo ancho y la misma
+          altura. Tablet: ganadas abajo a todo el ancho. Celular: 2
+          columnas y ganadas al final. */}
+      <div className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         {/* Una sola tarjeta; gap-px sobre bg-border dibuja divisores finos. */}
         <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-border bg-border/60 md:grid-cols-4">
           <Metric
@@ -152,37 +156,66 @@ export function PipelineAnalytics({ stages, deals }: PipelineAnalyticsProps) {
           />
         </div>
 
-        {/* Ganadas (mes): tarjeta aparte con el dorado de las ganadas. */}
-        <div className="group flex min-w-0 flex-col justify-center rounded-xl border border-amber-500/35 bg-amber-500/[0.08] px-4 py-3 light:border-amber-300 light:bg-amber-50">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-amber-300 light:text-amber-700">
-            <Trophy className="h-4 w-4 shrink-0 text-amber-400 light:text-amber-500" />
-            <span className="min-w-0 leading-tight">{t("wonThisMonth")}</span>
-            <InfoTip label={t("wonThisMonth")} tooltip={t("wonThisMonthTooltip")} t={t} />
-          </div>
-          <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-foreground sm:text-2xl">
-            {formatCurrency(stats.wonThisMonthValue, defaultCurrency)}
-          </p>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs tabular-nums">
-            <span className="text-muted-foreground">
-              {t("wonThisMonthCount", { count: stats.wonThisMonth })}
-            </span>
-            {vs && (
-              <span
-                className={cn(
-                  "font-medium",
-                  vs.direction === "up" && "text-emerald-500 light:text-emerald-600",
-                  vs.direction === "down" && "text-red-500 light:text-red-600",
-                  vs.direction === "flat" && "text-muted-foreground",
-                )}
-              >
-                {vs.direction === "up" ? "▲ " : vs.direction === "down" ? "▼ " : ""}
-                {t("wonVsPrevMonth", { pct: vs.pct, month: stats.prevMonthName })}
-              </span>
-            )}
-          </div>
+        {/* Ganadas del mes: tarjeta aparte con el mismo estilo que la
+            franja (mismo contenedor y mismo indicador). En celular, un
+            indicador arriba del otro. */}
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-border bg-border/60 sm:grid-cols-2">
+          <Metric
+            icon={<Trophy className="h-4 w-4 text-amber-400 light:text-amber-500" />}
+            label={t("wonThisMonth")}
+            value={String(stats.wonThisMonth)}
+            sub={
+              <Delta direction={count.direction}>
+                {count.direction === "flat"
+                  ? t("wonSameAsPrev", { month: stats.prevMonthName })
+                  : t("wonCountVsPrev", { diff: count.diff, month: stats.prevMonthName })}
+              </Delta>
+            }
+            tooltip={t("wonThisMonthTooltip")}
+            t={t}
+          />
+          <Metric
+            icon={<DollarSign className="h-4 w-4 text-emerald-500 light:text-emerald-600" />}
+            label={t("wonValueMonth")}
+            value={formatCurrency(stats.wonThisMonthValue, defaultCurrency)}
+            sub={
+              value ? (
+                <Delta direction={value.direction}>
+                  {value.direction === "flat"
+                    ? t("wonSameAsPrev", { month: stats.prevMonthName })
+                    : t("wonVsPrevMonth", { pct: value.pct, month: stats.prevMonthName })}
+                </Delta>
+              ) : undefined
+            }
+            tooltip={t("wonValueMonthTooltip")}
+            t={t}
+          />
         </div>
       </div>
     </TooltipProvider>
+  );
+}
+
+/** Comparacion con el mes anterior: verde si sube, rojo si baja, gris igual. */
+function Delta({
+  direction,
+  children,
+}: {
+  direction: "up" | "down" | "flat";
+  children: React.ReactNode;
+}) {
+  return (
+    <span
+      className={cn(
+        "font-medium",
+        direction === "up" && "text-emerald-500 light:text-emerald-600",
+        direction === "down" && "text-red-500 light:text-red-600",
+        direction === "flat" && "text-muted-foreground",
+      )}
+    >
+      {direction === "up" ? "▲ " : direction === "down" ? "▼ " : "= "}
+      {children}
+    </span>
   );
 }
 
@@ -229,7 +262,7 @@ function Metric({
   label: string;
   value: string;
   /** Texto pequeno bajo el valor (p. ej. el monto). */
-  sub?: string;
+  sub?: React.ReactNode;
   tooltip: string;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   t: any;
