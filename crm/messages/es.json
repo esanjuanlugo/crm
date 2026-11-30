@@ -1,4 +1,14 @@
 {
+  "LoginChatDemo": {
+    "customerAsk": "Hola, ¿cuánto cuesta el plan Pro?",
+    "agentPrice": "El plan Pro cuesta $1,499 MXN al mes e incluye agente de IA y envíos masivos. ¿Te envío la liga de pago?",
+    "customerYes": "Sí, por favor 🙌",
+    "agentLink": "Listo, aquí está tu liga de pago 💳",
+    "payButton": "Pagar $1,499 MXN",
+    "customerPaid": "Ya pagué ✅",
+    "wonTitle": "Venta ganada · $1,499 MXN",
+    "wonSubtitle": "Plan Pro · movido a Ganada"
+  },
   "LoginPage": {
     "titleAccept": "Inicia sesión para aceptar",
     "titleWelcome": "Bienvenido de nuevo",

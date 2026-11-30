@@ -1,4 +1,14 @@
 {
+  "LoginChatDemo": {
+    "customerAsk": "안녕하세요, Pro 플랜은 얼마인가요?",
+    "agentPrice": "Pro 플랜은 월 $1,499 MXN이며 AI 에이전트와 대량 발송이 포함됩니다. 결제 링크를 보내드릴까요?",
+    "customerYes": "네, 부탁드려요 🙌",
+    "agentLink": "완료! 결제 링크입니다 💳",
+    "payButton": "$1,499 MXN 결제하기",
+    "customerPaid": "결제했어요 ✅",
+    "wonTitle": "거래 성사 · $1,499 MXN",
+    "wonSubtitle": "Pro 플랜 · 성사로 이동됨"
+  },
   "LoginPage": {
     "titleAccept": "로그인하여 수락하기",
     "titleWelcome": "다시 오신 것을 환영합니다",

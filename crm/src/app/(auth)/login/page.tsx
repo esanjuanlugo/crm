@@ -19,6 +19,7 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { ChatwiseMark } from "@/components/brand/chatwise-logo";
 import { LoginChatDemo } from "@/components/auth/login-chat-demo";
+import { useMediaQuery } from "@/hooks/use-media-query";
 
 // ---------------------------------------------------------------------------
 // Modern login — second option next to the classic card at /login.
@@ -41,8 +42,6 @@ const COPY = {
     f2: "Embudos de ventas",
     f3: "Automatizaciones y agentes de IA",
     f4: "Envíos masivos",
-    chatIn: "Hola, ¿tienen disponible el plan Pro?",
-    chatOut: "¡Claro! Te envío los detalles ahora mismo.",
     classic: "Usar el diseño clásico",
     show: "Mostrar contraseña",
     hide: "Ocultar contraseña",
@@ -55,8 +54,6 @@ const COPY = {
     f2: "Sales pipelines",
     f3: "Automations and AI agents",
     f4: "Broadcasts",
-    chatIn: "Hi, is the Pro plan available?",
-    chatOut: "Of course! Sending you the details now.",
     classic: "Use the classic design",
     show: "Show password",
     hide: "Hide password",
@@ -81,6 +78,8 @@ function ModernLoginInner() {
   const t = useTranslations("LoginPage");
   const locale = useLocale();
   const c = locale === "es" ? COPY.es : COPY.en;
+  // Pantallas bajas (tablet horizontal): animacion del chat compacta.
+  const compactChat = useMediaQuery("(max-height: 860px)");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -127,7 +126,11 @@ function ModernLoginInner() {
   return (
     <div className="login-root grid min-h-dvh bg-background lg:grid-cols-[1.05fr_1fr] 3xl:grid-cols-[1fr_1fr]">
       {/* ---------- Brand panel ---------- */}
-      <aside className="relative hidden overflow-hidden lg:flex lg:flex-col lg:gap-8 lg:p-10 xl:p-14 2xl:p-16 3xl:p-24">
+      {/* lg:h-dvh + overflow-y-auto: si la pantalla es muy baja, el panel hace
+          scroll interno en lugar de cortar su contenido. */}
+      <aside className="relative hidden overflow-hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:overflow-y-auto lg:flex-col lg:gap-8 lg:p-10 xl:p-14 2xl:p-16 3xl:p-24">
+        {/* Fondo decorativo (recortado aparte para no alargar el scroll) */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
         <div className="absolute inset-0 bg-gradient-to-br from-primary/25 via-background to-background" />
         <div className="absolute -left-24 -top-24 h-96 w-96 rounded-full bg-primary/30 blur-3xl 2xl:h-[36rem] 2xl:w-[36rem] 3xl:h-[48rem] 3xl:w-[48rem]" />
         <div className="absolute -bottom-32 right-0 h-96 w-96 rounded-full bg-primary/20 blur-3xl 2xl:h-[36rem] 2xl:w-[36rem] 3xl:h-[48rem] 3xl:w-[48rem]" />
@@ -139,6 +142,7 @@ function ModernLoginInner() {
             backgroundSize: "44px 44px",
           }}
         />
+        </div>
 
         <div className="relative flex items-center gap-3 3xl:gap-4">
           <BrandMark className="h-11 w-11 2xl:h-14 2xl:w-14 3xl:h-16 3xl:w-16" />
@@ -174,9 +178,9 @@ function ModernLoginInner() {
           </ul>
         </div>
 
-        {/* Decorative chat preview (solo se oculta por debajo de 560px de alto, en globals.css) */}
+        {/* Animacion del chat: una venta de principio a fin */}
         <div className="login-chat-demo relative">
-          <LoginChatDemo incoming={c.chatIn} outgoing={c.chatOut} />
+          <LoginChatDemo compact={compactChat} />
         </div>
       </aside>
 

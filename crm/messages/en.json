@@ -1,4 +1,14 @@
 {
+  "LoginChatDemo": {
+    "customerAsk": "Hi, how much is the Pro plan?",
+    "agentPrice": "The Pro plan is $1,499 MXN per month and includes an AI agent and broadcasts. Shall I send you the payment link?",
+    "customerYes": "Yes, please 🙌",
+    "agentLink": "Done, here’s your payment link 💳",
+    "payButton": "Pay $1,499 MXN",
+    "customerPaid": "Paid ✅",
+    "wonTitle": "Deal won · $1,499 MXN",
+    "wonSubtitle": "Pro plan · moved to Won"
+  },
   "LoginPage": {
     "titleAccept": "Sign in to accept",
     "titleWelcome": "Welcome back",
