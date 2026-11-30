@@ -462,6 +462,18 @@
       "no": "아니요",
       "selectPage": "이 페이지 선택",
       "sortBy": "{column} 기준 정렬",
+      "sortByLabel": "정렬",
+      "sortCustomAsc": "{column} (오름차순)",
+      "sortCustomDesc": "{column} (내림차순)",
+      "sortPresets": {
+        "nameAsc": "이름 (가–하)",
+        "nameDesc": "이름 (하–가)",
+        "newest": "최신순",
+        "oldest": "오래된순",
+        "lastActivity": "최근 활동",
+        "mostDeals": "거래 많은순",
+        "highestValue": "거래 금액 높은순"
+      },
       "dealsOpenTitle": "{count, plural, other {진행 중인 거래 #건}}",
       "tableColumns": {
         "name": "이름",

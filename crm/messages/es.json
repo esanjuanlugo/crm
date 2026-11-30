@@ -462,6 +462,18 @@
       "no": "No",
       "selectPage": "Seleccionar esta página",
       "sortBy": "Ordenar por {column}",
+      "sortByLabel": "Ordenar por",
+      "sortCustomAsc": "{column} (ascendente)",
+      "sortCustomDesc": "{column} (descendente)",
+      "sortPresets": {
+        "nameAsc": "Nombre (A–Z)",
+        "nameDesc": "Nombre (Z–A)",
+        "newest": "Más recientes",
+        "oldest": "Más antiguos",
+        "lastActivity": "Última actividad",
+        "mostDeals": "Más oportunidades",
+        "highestValue": "Mayor monto en oportunidades"
+      },
       "dealsOpenTitle": "{count, plural, one {# oportunidad abierta} other {# oportunidades abiertas}}",
       "tableColumns": {
         "name": "Nombre",

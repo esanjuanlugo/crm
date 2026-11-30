@@ -316,7 +316,118 @@ export function pageRange(
 
 export type SortDir = 'asc' | 'desc';
 
-/** Columnas que el servidor puede ordenar (columnas de la tabla contacts). */
+/**
+ * Orden de la lista. `key`: name, phone, email, company, deals (cuantas
+ * abiertas), dealsValue (monto abierto), lastActivity, createdAt o
+ * `custom:<id>` (campo personalizado).
+ */
+export interface ContactsSort {
+  key: string;
+  dir: SortDir;
+}
+
+export const CONTACTS_SORT_STORAGE_KEY = 'wacrm:contacts-sort';
+
+/** Por defecto: Mas recientes. */
+export const DEFAULT_SORT: ContactsSort = { key: 'createdAt', dir: 'desc' };
+
+/** Columnas fijas ordenables desde su encabezado (Etiquetas no). */
+export const SORTABLE_FIXED_COLUMNS: readonly string[] = [
+  'phone',
+  'email',
+  'company',
+  'deals',
+  'lastActivity',
+  'createdAt',
+];
+
+export function isSortableColumn(id: string): boolean {
+  return isCustomColumn(id) || SORTABLE_FIXED_COLUMNS.includes(id);
+}
+
+/** Llave de orden -> parametro p_sort de list_contacts (migracion 046). */
+const RPC_SORT: Record<string, string> = {
+  name: 'name',
+  phone: 'phone',
+  email: 'email',
+  company: 'company',
+  deals: 'deals_count',
+  dealsValue: 'deals_value',
+  lastActivity: 'last_activity',
+  createdAt: 'created_at',
+};
+
+/** Llaves validas (las de las columnas mas la del selector "Mayor monto"). */
+function isValidSortKey(key: string): boolean {
+  return key in RPC_SORT || (isCustomColumn(key) && key.length > 'custom:'.length);
+}
+
+/** Parametros de orden para list_contacts. */
+export function rpcSortParams(sort: ContactsSort): {
+  p_sort: string;
+  p_desc: boolean;
+  p_custom_field_id: string | null;
+} {
+  if (isCustomColumn(sort.key)) {
+    return { p_sort: 'custom', p_desc: sort.dir === 'desc', p_custom_field_id: customFieldIdOf(sort.key) };
+  }
+  return {
+    p_sort: RPC_SORT[sort.key] ?? 'created_at',
+    p_desc: sort.dir === 'desc',
+    p_custom_field_id: null,
+  };
+}
+
+/** Lee el orden guardado; si falta o es invalido, Mas recientes. */
+export function parseStoredSort(raw: string | null): ContactsSort {
+  if (!raw) return DEFAULT_SORT;
+  try {
+    const v = JSON.parse(raw) as Partial<ContactsSort>;
+    if (
+      typeof v?.key === 'string' &&
+      isValidSortKey(v.key) &&
+      (v.dir === 'asc' || v.dir === 'desc')
+    ) {
+      return { key: v.key, dir: v.dir };
+    }
+  } catch {
+    // JSON invalido: orden por defecto.
+  }
+  return DEFAULT_SORT;
+}
+
+/**
+ * Clic en un encabezado: ascendente -> descendente -> sin orden (Mas
+ * recientes). En "Creado", sin orden ya es descendente, asi que alterna.
+ */
+export function nextHeaderSort(prev: ContactsSort, key: string): ContactsSort {
+  if (prev.key !== key) return { key, dir: 'asc' };
+  if (prev.dir === 'asc') return { key, dir: 'desc' };
+  if (key === DEFAULT_SORT.key) return { key, dir: 'asc' };
+  return DEFAULT_SORT;
+}
+
+/** Opciones del selector "Ordenar por" (tambien sirve en tarjetas). */
+export const SORT_PRESETS = [
+  { id: 'nameAsc', sort: { key: 'name', dir: 'asc' } },
+  { id: 'nameDesc', sort: { key: 'name', dir: 'desc' } },
+  { id: 'newest', sort: { key: 'createdAt', dir: 'desc' } },
+  { id: 'oldest', sort: { key: 'createdAt', dir: 'asc' } },
+  { id: 'lastActivity', sort: { key: 'lastActivity', dir: 'desc' } },
+  { id: 'mostDeals', sort: { key: 'deals', dir: 'desc' } },
+  { id: 'highestValue', sort: { key: 'dealsValue', dir: 'desc' } },
+] as const satisfies readonly { id: string; sort: ContactsSort }[];
+
+export type SortPresetId = (typeof SORT_PRESETS)[number]['id'];
+
+/** Opcion del selector que coincide con el orden actual (null si ninguna). */
+export function presetForSort(sort: ContactsSort): SortPresetId | null {
+  return (
+    SORT_PRESETS.find((p) => p.sort.key === sort.key && p.sort.dir === sort.dir)?.id ?? null
+  );
+}
+
+/** Columnas que la consulta directa a contacts puede ordenar (respaldo). */
 export const SERVER_SORT_COLUMNS: Record<string, string> = {
   name: 'name',
   phone: 'phone',

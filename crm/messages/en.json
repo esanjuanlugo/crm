@@ -462,6 +462,18 @@
       "no": "No",
       "selectPage": "Select this page",
       "sortBy": "Sort by {column}",
+      "sortByLabel": "Sort by",
+      "sortCustomAsc": "{column} (ascending)",
+      "sortCustomDesc": "{column} (descending)",
+      "sortPresets": {
+        "nameAsc": "Name (A–Z)",
+        "nameDesc": "Name (Z–A)",
+        "newest": "Newest",
+        "oldest": "Oldest",
+        "lastActivity": "Last activity",
+        "mostDeals": "Most deals",
+        "highestValue": "Highest deal value"
+      },
       "dealsOpenTitle": "{count, plural, one {# open deal} other {# open deals}}",
       "tableColumns": {
         "name": "Name",

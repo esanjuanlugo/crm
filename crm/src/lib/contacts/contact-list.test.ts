@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_SORT,
   avatarColor,
+  isSortableColumn,
+  nextHeaderSort,
+  parseStoredSort,
+  presetForSort,
+  rpcSortParams,
   contactInitials,
   formatCustomValue,
   formatMexicanPhone,
@@ -149,5 +155,46 @@ describe('sortRows', () => {
   it('numeros', () => {
     const nums = [{ v: 10 }, { v: null }, { v: 2 }];
     expect(sortRows(nums, (r) => r.v, 'asc', 'es').map((r) => r.v)).toEqual([2, 10, null]);
+  });
+});
+
+describe('orden de la lista', () => {
+  it('por defecto: Mas recientes; ignora valores guardados invalidos', () => {
+    expect(DEFAULT_SORT).toEqual({ key: 'createdAt', dir: 'desc' });
+    expect(parseStoredSort(null)).toEqual(DEFAULT_SORT);
+    expect(parseStoredSort('nope')).toEqual(DEFAULT_SORT);
+    expect(parseStoredSort('{"key":"tags","dir":"asc"}')).toEqual(DEFAULT_SORT);
+    expect(parseStoredSort('{"key":"name","dir":"up"}')).toEqual(DEFAULT_SORT);
+    expect(parseStoredSort('{"key":"dealsValue","dir":"desc"}')).toEqual({ key: 'dealsValue', dir: 'desc' });
+    expect(parseStoredSort('{"key":"custom:f1","dir":"asc"}')).toEqual({ key: 'custom:f1', dir: 'asc' });
+  });
+
+  it('encabezado: ascendente -> descendente -> sin orden', () => {
+    let s = nextHeaderSort(DEFAULT_SORT, 'name');
+    expect(s).toEqual({ key: 'name', dir: 'asc' });
+    s = nextHeaderSort(s, 'name');
+    expect(s).toEqual({ key: 'name', dir: 'desc' });
+    expect(nextHeaderSort(s, 'name')).toEqual(DEFAULT_SORT);
+    // "Creado" sin orden ya es descendente: alterna.
+    expect(nextHeaderSort(DEFAULT_SORT, 'createdAt')).toEqual({ key: 'createdAt', dir: 'asc' });
+  });
+
+  it('selector sincronizado con la tabla', () => {
+    expect(presetForSort(DEFAULT_SORT)).toBe('newest');
+    expect(presetForSort({ key: 'name', dir: 'desc' })).toBe('nameDesc');
+    expect(presetForSort({ key: 'dealsValue', dir: 'desc' })).toBe('highestValue');
+    expect(presetForSort({ key: 'phone', dir: 'asc' })).toBeNull();
+  });
+
+  it('parametros para list_contacts', () => {
+    expect(rpcSortParams({ key: 'deals', dir: 'desc' })).toEqual({ p_sort: 'deals_count', p_desc: true, p_custom_field_id: null });
+    expect(rpcSortParams({ key: 'lastActivity', dir: 'asc' })).toEqual({ p_sort: 'last_activity', p_desc: false, p_custom_field_id: null });
+    expect(rpcSortParams({ key: 'custom:abc', dir: 'asc' })).toEqual({ p_sort: 'custom', p_desc: false, p_custom_field_id: 'abc' });
+  });
+
+  it('columnas ordenables', () => {
+    expect(isSortableColumn('phone')).toBe(true);
+    expect(isSortableColumn('custom:x')).toBe(true);
+    expect(isSortableColumn('tags')).toBe(false);
   });
 });

@@ -36,17 +36,14 @@ import {
   Table2,
   Rows3,
   Rows4,
+  ArrowUpDown,
 } from 'lucide-react';
 import { ContactForm } from '@/components/contacts/contact-form';
 import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
 import { ContactsColumnsMenu } from '@/components/contacts/contacts-columns-menu';
-import {
-  ContactsTable,
-  sortValueFor,
-  type ContactsSort,
-} from '@/components/contacts/contacts-table';
+import { ContactsTable, sortValueFor } from '@/components/contacts/contacts-table';
 import { ContactsCards } from '@/components/contacts/contacts-cards';
 import type {
   ContactRow,
@@ -61,10 +58,19 @@ import {
   CONTACTS_COLUMNS_STORAGE_KEY,
   CONTACTS_DENSITY_STORAGE_KEY,
   CONTACTS_PAGE_SIZE_STORAGE_KEY,
+  CONTACTS_SORT_STORAGE_KEY,
   CONTACTS_VIEW_STORAGE_KEY,
+  DEFAULT_SORT,
   PAGE_SIZES,
   SERVER_SORT_COLUMNS,
+  SORT_PRESETS,
+  customColumnId,
+  isCustomColumn,
+  nextHeaderSort,
   pageRange,
+  parseStoredSort,
+  presetForSort,
+  rpcSortParams,
   parseDensity,
   parsePageSize,
   parseStoredColumns,
@@ -73,7 +79,9 @@ import {
   sortRows,
   summarizeOpenDeals,
   type ContactsDensity,
+  type ContactsSort,
   type ContactsView,
+  type SortPresetId,
 } from '@/lib/contacts/contact-list';
 import { intlLocale } from '@/lib/locale';
 import { cn } from '@/lib/utils';
@@ -98,7 +106,10 @@ function writeStorage(key: string, value: string) {
   }
 }
 
-const DEFAULT_SORT: ContactsSort = { key: 'createdAt', dir: 'desc' };
+/** La base aun no tiene list_contacts (migracion 046 sin aplicar). */
+function isMissingFunction(error: { code?: string } | null): boolean {
+  return error?.code === 'PGRST202' || error?.code === '42883';
+}
 
 type DealRow = {
   contact_id: string | null;
@@ -137,7 +148,13 @@ export default function ContactsPage() {
   const [pageSize, setPageSize] = useState<number>(() =>
     parsePageSize(readStorage(CONTACTS_PAGE_SIZE_STORAGE_KEY))
   );
-  const [sort, setSort] = useState<ContactsSort>(DEFAULT_SORT);
+  // Ultimo orden elegido (por defecto, Mas recientes).
+  const [sort, setSort] = useState<ContactsSort>(() =>
+    parseStoredSort(readStorage(CONTACTS_SORT_STORAGE_KEY))
+  );
+  // La pagina actual vino ordenada por list_contacts (todos los contactos).
+  const [serverSorted, setServerSorted] = useState(false);
+  const listRpcAvailable = useRef(true);
   // En celular la tabla cambia sola a tarjetas.
   const isWide = useMediaQuery('(min-width: 768px)');
   const effectiveView: ContactsView = isWide ? view : 'cards';
@@ -188,14 +205,21 @@ export default function ContactsPage() {
       .from('custom_fields')
       .select('*')
       .order('field_name');
-    setCustomFields((data as CustomField[] | null) ?? []);
+    const fields = (data as CustomField[] | null) ?? [];
+    setCustomFields(fields);
+    // Si se ordenaba por un campo que ya no existe, vuelve al orden por defecto.
+    setSort((prev) =>
+      isCustomColumn(prev.key) && !fields.some((f) => customColumnId(f.id) === prev.key)
+        ? DEFAULT_SORT
+        : prev
+    );
   }, [supabase]);
 
-  // Orden en el servidor para columnas propias de la tabla contacts (sin
-  // filtro de etiquetas); el resto se ordena dentro de la pagina.
-  const serverSortColumn =
+  // Respaldo sin migracion 046: el servidor solo ordena columnas propias
+  // de contacts (sin filtro de etiquetas); el resto, dentro de la pagina.
+  const legacySortColumn =
     selectedTagIds.length === 0 ? SERVER_SORT_COLUMNS[sort.key] : undefined;
-  const serverSortKey = serverSortColumn ? `${serverSortColumn}:${sort.dir}` : null;
+  const sortKey = `${sort.key}:${sort.dir}`;
 
   const fetchContacts = useCallback(async () => {
     const seq = ++fetchSeq.current;
@@ -209,10 +233,41 @@ export default function ContactsPage() {
     const to = from + pageSize - 1;
     const term = search.trim();
 
-    let contactRows: Contact[];
-    let count: number;
+    let contactRows: Contact[] = [];
+    let count = 0;
+    let sortedOnServer = false;
 
-    if (selectedTagIds.length > 0) {
+    // Filtro, orden y paginacion sobre todos los contactos en una sola
+    // consulta (migracion 046_list_contacts).
+    if (listRpcAvailable.current) {
+      const { data, error } = await supabase.rpc('list_contacts', {
+        p_tag_ids: selectedTagIds.length > 0 ? selectedTagIds : null,
+        p_search: term || null,
+        ...rpcSortParams(sort),
+        p_limit: pageSize,
+        p_offset: from,
+      });
+      if (seq !== fetchSeq.current) return; // superseded by a newer fetch
+      if (error && isMissingFunction(error)) {
+        listRpcAvailable.current = false;
+        console.warn(
+          'list_contacts no existe: aplica la migracion 046 para ordenar todos los contactos.'
+        );
+      } else if (error) {
+        toast.error(t('toastFailedLoad'));
+        setLoading(false);
+        return;
+      } else {
+        const rows = (data ?? []) as { contact: Contact; total_count: number }[];
+        contactRows = rows.map((r) => r.contact);
+        count = rows.length > 0 ? Number(rows[0].total_count) : 0;
+        sortedOnServer = true;
+      }
+    }
+
+    if (sortedOnServer) {
+      // Ya resuelto por list_contacts.
+    } else if (selectedTagIds.length > 0) {
       // Tag filter active — resolve it server-side (join + distinct +
       // windowed total count + pagination) so a tag covering many
       // contacts can't silently truncate the result or overflow an IN
@@ -233,11 +288,12 @@ export default function ContactsPage() {
       contactRows = rows.map((r) => r.contact);
       count = rows.length > 0 ? Number(rows[0].total_count) : 0;
     } else {
-      const [orderColumn, orderDir] = (serverSortKey ?? 'created_at:desc').split(':');
+      const orderColumn = legacySortColumn ?? 'created_at';
+      const ascending = legacySortColumn ? sort.dir === 'asc' : false;
       let query = supabase
         .from('contacts')
         .select('*', { count: 'exact' })
-        .order(orderColumn, { ascending: orderDir === 'asc', nullsFirst: false });
+        .order(orderColumn, { ascending, nullsFirst: false });
       if (orderColumn !== 'created_at') {
         query = query.order('created_at', { ascending: false });
       }
@@ -260,6 +316,7 @@ export default function ContactsPage() {
     }
 
     setTotalCount(count);
+    setServerSorted(sortedOnServer);
 
     if (contactRows.length === 0) {
       setContacts([]);
@@ -320,7 +377,9 @@ export default function ContactsPage() {
 
     setContacts(enriched);
     setLoading(false);
-  }, [supabase, page, pageSize, search, selectedTagIds, tagsMap, serverSortKey, t]);
+    // sortKey resume a sort: cambiar el orden vuelve a consultar.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [supabase, page, pageSize, search, selectedTagIds, tagsMap, sortKey, legacySortColumn, t]);
 
   // Load-once-on-mount-ish data fetches. Each setter inside runs
   // inside an async promise completion (Supabase await), not
@@ -381,20 +440,34 @@ export default function ContactsPage() {
   }
 
   // Clic en un encabezado: asc -> desc -> orden por defecto.
-  function handleSort(key: string) {
-    setSort((prev) => {
-      if (prev.key !== key) return { key, dir: 'asc' };
-      if (prev.dir === 'asc') return { key, dir: 'desc' };
-      return DEFAULT_SORT;
-    });
-    if (SERVER_SORT_COLUMNS[key]) setPage(0);
+  // Cambiar el orden vuelve a la primera pagina y se recuerda.
+  function applySort(next: ContactsSort) {
+    setSort(next);
+    setPage(0);
+    writeStorage(CONTACTS_SORT_STORAGE_KEY, JSON.stringify(next));
   }
 
-  // Lo que el servidor no ordeno se ordena dentro de la pagina.
+  // Clic en un encabezado: ascendente -> descendente -> sin orden.
+  function handleSort(key: string) {
+    applySort(nextHeaderSort(sort, key));
+  }
+
+  function handleSortPreset(id: SortPresetId) {
+    const preset = SORT_PRESETS.find((p) => p.id === id);
+    if (preset) applySort({ ...preset.sort });
+  }
+
+  const currentPreset = presetForSort(sort);
+  const sortColumnLabel = isCustomColumn(sort.key)
+    ? customFields.find((f) => customColumnId(f.id) === sort.key)?.field_name ?? ''
+    : t(`tableColumns.${sort.key === 'dealsValue' ? 'deals' : sort.key}`);
+
+  // Respaldo sin migracion 046: lo que el servidor no ordeno se ordena
+  // dentro de la pagina.
   const rows = useMemo(() => {
-    if (serverSortColumn) return contacts;
+    if (serverSorted || legacySortColumn) return contacts;
     return sortRows(contacts, (r) => sortValueFor(r, sort.key, fieldsById), sort.dir, locale);
-  }, [contacts, serverSortColumn, sort, fieldsById, locale]);
+  }, [contacts, serverSorted, legacySortColumn, sort, fieldsById, locale]);
 
   function openAddForm() {
     setEditContact(null);
@@ -688,6 +761,33 @@ export default function ContactsPage() {
               onToggle={toggleColumn}
               onReset={resetColumns}
             />
+
+            {/* Ordenar por: tambien sirve en tarjetas y se sincroniza con
+                los encabezados de la tabla. */}
+            <label className="relative inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-border bg-card pl-3 pr-2 text-sm text-muted-foreground focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+              <ArrowUpDown className="size-4 shrink-0" />
+              <span className="hidden whitespace-nowrap lg:inline">{t('sortByLabel')}</span>
+              <select
+                value={currentPreset ?? 'custom'}
+                onChange={(e) => handleSortPreset(e.target.value as SortPresetId)}
+                aria-label={t('sortByLabel')}
+                className="h-full cursor-pointer bg-transparent pr-1 text-sm font-medium text-foreground outline-none"
+              >
+                {SORT_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {t(`sortPresets.${p.id}`)}
+                  </option>
+                ))}
+                {/* Orden elegido desde un encabezado que no es una opcion. */}
+                {!currentPreset && (
+                  <option value="custom" disabled>
+                    {t(sort.dir === 'asc' ? 'sortCustomAsc' : 'sortCustomDesc', {
+                      column: sortColumnLabel,
+                    })}
+                  </option>
+                )}
+              </select>
+            </label>
           </div>
 
           {/* Densidad (solo tabla) y Tabla | Tarjetas. En celular siempre
@@ -823,6 +923,7 @@ export default function ContactsPage() {
           density={density}
           sort={sort}
           onSort={handleSort}
+          showCompanyUnderName={!visibleColumns.includes('company')}
           selected={selected}
           onToggleSelect={toggleSelect}
           allSelected={allOnPageSelected}

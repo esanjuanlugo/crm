@@ -10,9 +10,10 @@ import {
   formatCustomValue,
   formatMexicanPhone,
   isCustomColumn,
+  isSortableColumn,
   relativeTimeLabel,
   type ContactsDensity,
-  type SortDir,
+  type ContactsSort,
 } from '@/lib/contacts/contact-list';
 import { intlLocale } from '@/lib/locale';
 import { cn } from '@/lib/utils';
@@ -27,12 +28,12 @@ import {
 } from './contact-list-parts';
 import { ContactRowActionButtons } from './contact-row-actions';
 
-export interface ContactsSort {
-  key: string;
-  dir: SortDir;
-}
+export type { ContactsSort };
 
-/** Valor con el que se ordena cada columna dentro de la pagina. */
+/**
+ * Valor con el que se ordena cada columna dentro de la pagina. Solo se
+ * usa si la base de datos aun no tiene list_contacts (migracion 046).
+ */
 export function sortValueFor(
   row: ContactRow,
   key: string,
@@ -59,6 +60,8 @@ export function sortValueFor(
     case 'tags':
       return row.tags.length || null;
     case 'deals':
+      return row.deals ? row.deals.count : null;
+    case 'dealsValue':
       return row.deals ? row.deals.total : null;
     case 'lastActivity':
       return row.lastActivityAt ? new Date(row.lastActivityAt).getTime() : null;
@@ -91,6 +94,8 @@ interface ContactsTableProps {
   someSelected: boolean;
   onToggleAll: () => void;
   actions: ContactRowActions;
+  /** Empresa bajo el nombre (solo si su columna esta oculta). */
+  showCompanyUnderName: boolean;
   /** Cargando o sin resultados: ocupa todo el cuerpo de la tabla. */
   placeholder?: ReactNode;
 }
@@ -109,6 +114,7 @@ export function ContactsTable({
   someSelected,
   onToggleAll,
   actions,
+  showCompanyUnderName,
   placeholder,
 }: ContactsTableProps) {
   const t = useTranslations('Contacts.page');
@@ -121,8 +127,12 @@ export function ContactsTable({
       ? fieldsById[customFieldIdOf(col)]?.field_name ?? ''
       : t(`tableColumns.${col}`);
 
+  // "Mayor monto" (selector) se marca en la columna Oportunidades.
+  const isActiveSort = (key: string) =>
+    sort.key === key || (key === 'deals' && sort.key === 'dealsValue');
+
   const sortHeader = (key: string, label: string) => {
-    const active = sort.key === key;
+    const active = isActiveSort(key);
     const Icon = !active ? ArrowUpDown : sort.dir === 'asc' ? ArrowUp : ArrowDown;
     return (
       <button
@@ -130,15 +140,17 @@ export function ContactsTable({
         onClick={() => onSort(key)}
         title={t('sortBy', { column: label })}
         className={cn(
-          'group/sort inline-flex items-center gap-1 whitespace-nowrap rounded font-medium transition-colors hover:text-foreground',
+          'group/sort inline-flex items-center gap-1.5 whitespace-nowrap rounded font-medium transition-colors hover:text-foreground',
           active ? 'text-foreground' : 'text-muted-foreground'
         )}
       >
         {label}
+        {/* Siempre visible: gris sin orden, morado en la columna activa. */}
         <Icon
+          aria-hidden
           className={cn(
-            'size-3.5 shrink-0',
-            active ? 'opacity-100' : 'opacity-0 group-hover/sort:opacity-60'
+            'size-3.5 shrink-0 transition-colors',
+            active ? 'text-primary' : 'text-muted-foreground/50 group-hover/sort:text-muted-foreground'
           )}
         />
       </button>
@@ -146,7 +158,7 @@ export function ContactsTable({
   };
 
   const ariaSort = (key: string) =>
-    sort.key === key ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined;
+    isActiveSort(key) ? (sort.dir === 'asc' ? 'ascending' : 'descending') : undefined;
 
   const cell = (row: ContactRow, col: string): ReactNode => {
     if (isCustomColumn(col)) {
@@ -235,10 +247,16 @@ export function ContactsTable({
             {columns.map((col) => (
               <th
                 key={col}
-                aria-sort={ariaSort(col)}
+                aria-sort={isSortableColumn(col) ? ariaSort(col) : undefined}
                 className={cn('sticky top-0 z-20 border-b border-border px-3', HEAD_BG, pad)}
               >
-                {sortHeader(col, labelFor(col))}
+                {isSortableColumn(col) ? (
+                  sortHeader(col, labelFor(col))
+                ) : (
+                  <span className="whitespace-nowrap font-medium text-muted-foreground">
+                    {labelFor(col)}
+                  </span>
+                )}
               </th>
             ))}
             <th
@@ -294,9 +312,11 @@ export function ContactsTable({
                             <span className="italic text-muted-foreground">{t('unnamed')}</span>
                           )}
                         </p>
-                        {!compact && (row.company || row.email) && (
+                        {/* El correo ya tiene su columna: aqui solo la
+                            empresa, y solo si su columna esta oculta. */}
+                        {!compact && showCompanyUnderName && row.company && (
                           <p className="truncate text-xs text-muted-foreground">
-                            {row.company || row.email}
+                            {row.company}
                           </p>
                         )}
                       </div>
